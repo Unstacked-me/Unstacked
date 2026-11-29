@@ -1,0 +1,57 @@
+---
+/**
+ * Draws a menu icon from src/data/icons.ts, whether it's an outline (stroke) or
+ * a solid shape (fill, e.g. Bootstrap Icons).
+ *
+ * `brand`: brand colour in light mode, plain text colour in dark mode, and white
+ * when inside a selected tab (`group` with data-active). Otherwise it just uses
+ * the current text colour. Icons with a `selected` version swap to it when selected.
+ */
+import { icons, type Icon } from '../data/icons';
+
+interface Props {
+	name: Icon;
+	class?: string;
+	brand?: boolean;
+}
+
+const { name, class: className = '', brand = false } = Astro.props;
+const icon = icons[name];
+const isFill = icon.kind === 'fill';
+
+const colour = brand
+	? isFill
+		? 'icon-fill-gradient dark:fill-current group-data-active:fill-current'
+		: 'icon-gradient dark:stroke-current group-data-active:stroke-current'
+	: '';
+---
+
+<svg
+	class:list={[className, colour]}
+	viewBox={icon.viewBox}
+	fill={isFill ? 'currentColor' : 'none'}
+	stroke={isFill ? undefined : 'currentColor'}
+	stroke-width={isFill ? undefined : '1.8'}
+	stroke-linecap={isFill ? undefined : 'round'}
+	stroke-linejoin={isFill ? undefined : 'round'}
+	aria-hidden="true"
+>
+	{
+		icon.selected ? (
+			<>
+				<g class="group-data-active:hidden">
+					{icon.paths.map((d) => (
+						<path d={d} />
+					))}
+				</g>
+				<g class="hidden group-data-active:inline">
+					{icon.selected.map((d) => (
+						<path d={d} />
+					))}
+				</g>
+			</>
+		) : (
+			icon.paths.map((d) => <path d={d} />)
+		)
+	}
+</svg>

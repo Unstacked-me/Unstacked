@@ -8,7 +8,7 @@
  * page bar at the bottom of the screen (BottomNav).
  */
 import BottomNav from './BottomNav.astro';
-import { icons } from '../data/icons';
+import MenuIcon from './MenuIcon.astro';
 import { hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
@@ -42,18 +42,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 						class={`flex cursor-pointer list-none items-center gap-2 rounded-ui px-2 py-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden ${hoverBg} ${focusRing}`}
 					>
 						{section.icon && (
-							<svg
-								class="size-4 shrink-0"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d={icons[section.icon]} />
-							</svg>
+							<MenuIcon name={section.icon} class="size-4 shrink-0" />
 						)}
 						<span class="flex-1">{section.title}</span>
 						<svg

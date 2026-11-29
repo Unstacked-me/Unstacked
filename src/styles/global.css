@@ -143,6 +143,11 @@
   stroke: url(#brand-gradient);
 }
 
+/* Same, for solid (filled) icons such as Bootstrap Icons. */
+@utility icon-fill-gradient {
+  fill: url(#brand-gradient);
+}
+
 @layer base {
   body {
     @apply bg-bg text-ink antialiased;

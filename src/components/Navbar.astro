@@ -1,5 +1,6 @@
 ---
-import { icons, type Icon } from '../data/icons';
+import MenuIcon from './MenuIcon.astro';
+import type { Icon } from '../data/icons';
 /**
  * Site navbar, built from the desktop and mobile light/dark wireframes.
  * Edit `menus` to change the menu items; a menu is either a plain link (`href`)
@@ -125,18 +126,7 @@ const menuPanel = `${slidePanel} ${brandTint} flex w-max min-w-44 flex-col p-1`;
 								aria-current={isCurrent(menu) ? 'page' : undefined}
 								data-tab
 							>
-								<svg
-									class={`size-5 ${icon}`}
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.8"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d={icons[menu.icon]} />
-								</svg>
+								<MenuIcon name={menu.icon} class="size-5" brand />
 								{menu.label}
 							</Tab>
 						</li>
@@ -247,7 +237,7 @@ const menuPanel = `${slidePanel} ${brandTint} flex w-max min-w-44 flex-col p-1`;
 		<div class="ml-auto flex items-center gap-4">
 			<a
 				href="/how-to-use"
-				class={`relative isolate inline-flex h-9 items-center overflow-hidden rounded-ui px-6 text-sm font-semibold text-white shadow-sm ${focusRing}`}
+				class={`relative isolate inline-flex h-9 items-center overflow-hidden rounded-ui px-6 text-sm font-semibold text-white shadow-sm [--gradient-end:var(--brand)] [--gradient-start:var(--brand)] ${focusRing}`}
 				data-spin-on-hover
 			>
 				<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
