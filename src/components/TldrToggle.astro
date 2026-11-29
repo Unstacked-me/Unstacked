@@ -9,20 +9,20 @@
 const id = 'tldr-switch';
 ---
 
-<div class="flex items-center gap-3">
-	<label for={id} class="cursor-pointer text-sm font-medium text-ink">TL;DR Mode</label>
+<div class="flex items-center gap-2">
+	<label for={id} class="cursor-pointer text-xs font-medium text-ink">TL;DR Mode</label>
 	<button id={id} type="button" role="switch" aria-checked="false" class="tldr-switch" data-tldr-switch>
 		<span class="tldr-handle" aria-hidden="true"></span>
 	</button>
 </div>
 
 <style>
-	/* Material 3 switch: 52×32 track, 2px outline; handle 16px off, 24px on, 28px pressed. */
+	/* Material 3 switch at 3/4 size: 40×24 track, 2px outline; handle 12px off, 18px on, 20px pressed. */
 	.tldr-switch {
 		--ease: cubic-bezier(0.2, 0, 0, 1); /* M3 standard easing */
 		position: relative;
-		width: 52px;
-		height: 32px;
+		width: 40px;
+		height: 24px;
 		flex-shrink: 0;
 		border: 2px solid #79747e;
 		border-radius: 9999px;
@@ -34,14 +34,14 @@ const id = 'tldr-switch';
 	}
 	.tldr-handle {
 		position: absolute;
-		top: 6px;
-		left: 6px;
-		width: 16px;
-		height: 16px;
+		top: 4px;
+		left: 4px;
+		width: 12px;
+		height: 12px;
 		border-radius: 9999px;
 		background: #79747e;
-		/* 40px state-layer circle around the handle, shown on hover/focus */
-		box-shadow: 0 0 0 12px transparent;
+		/* 30px state-layer circle around the handle, shown on hover/focus */
+		box-shadow: 0 0 0 9px transparent;
 		transition:
 			left 300ms var(--ease),
 			top 300ms var(--ease),
@@ -57,34 +57,34 @@ const id = 'tldr-switch';
 		background: var(--tint);
 	}
 	.tldr-switch[aria-checked='true'] .tldr-handle {
-		top: 2px;
-		left: 22px;
-		width: 24px;
-		height: 24px;
+		top: 1px;
+		left: 17px;
+		width: 18px;
+		height: 18px;
 		background: var(--accent);
-		box-shadow: 0 0 0 8px transparent;
+		box-shadow: 0 0 0 6px transparent;
 	}
 
-	/* Pressed: handle swells to 28px */
+	/* Pressed: handle swells to 20px */
 	.tldr-switch:active .tldr-handle {
 		top: 0;
 		left: 0;
-		width: 28px;
-		height: 28px;
-		box-shadow: 0 0 0 6px rgb(0 0 0 / 0.1);
+		width: 20px;
+		height: 20px;
+		box-shadow: 0 0 0 5px rgb(0 0 0 / 0.1);
 	}
 	.tldr-switch[aria-checked='true']:active .tldr-handle {
-		left: 20px;
+		left: 16px;
 	}
 
 	/* Hover / keyboard focus: faint state layer */
 	.tldr-switch:hover .tldr-handle,
 	.tldr-switch:focus-visible .tldr-handle {
-		box-shadow: 0 0 0 12px rgb(0 0 0 / 0.08);
+		box-shadow: 0 0 0 9px rgb(0 0 0 / 0.08);
 	}
 	.tldr-switch[aria-checked='true']:hover .tldr-handle,
 	.tldr-switch[aria-checked='true']:focus-visible .tldr-handle {
-		box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 12%, transparent);
+		box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent);
 	}
 	.tldr-switch:focus-visible {
 		outline: 2px solid var(--accent);

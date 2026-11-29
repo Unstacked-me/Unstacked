@@ -6,6 +6,7 @@
  */
 import Layout from '../../layouts/Layout.astro';
 import Sidebar from '../../components/Sidebar.astro';
+import PageBanner from '../../components/PageBanner.astro';
 import { unstackMeSidebar } from '../../data/unstackMe';
 
 export function getStaticPaths() {
@@ -32,4 +33,5 @@ const { label } = Astro.props;
 		basePath="/unstackme"
 		current={slug}
 	/>
+	<PageBanner />
 </Layout>

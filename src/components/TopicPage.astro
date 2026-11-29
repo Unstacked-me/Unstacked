@@ -7,6 +7,7 @@
  */
 import Layout from '../layouts/Layout.astro';
 import Sidebar from './Sidebar.astro';
+import PageBanner from './PageBanner.astro';
 import { unstackMeSidebar } from '../data/unstackMe';
 
 interface Props {
@@ -22,6 +23,8 @@ const hasTop = Astro.slots.has('top');
 
 <Layout title={`${title} · Unstack Me`}>
 	<Sidebar slot="sidebar" sections={unstackMeSidebar} label="Unstack Me" basePath="/unstackme" current={slug} />
+
+	<PageBanner />
 
 	<article class="mx-auto max-w-3xl px-6 py-10 text-[15px] font-medium leading-snug text-ink">
 		{hasTop && <div class="-mt-4 mb-4 flex justify-end"><slot name="top" /></div>}

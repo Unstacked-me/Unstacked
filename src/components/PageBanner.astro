@@ -1,0 +1,21 @@
+---
+/**
+ * Banner photo across the top of a page's content area.
+ * The photo (1584×672) is cropped to a wide strip with `object-cover`, focused on
+ * the floating charts. Astro builds resized WebP copies so phones get a small file.
+ * To change the crop, adjust `object-position` (x% y%) below.
+ */
+import { Image } from 'astro:assets';
+import banner from '../assets/unstackme-banner.jpg';
+---
+
+<div class="mx-2 mt-2 h-24 overflow-hidden rounded-ui bg-layer-1 sm:h-32 lg:h-36">
+	<Image
+		src={banner}
+		alt=""
+		widths={[480, 800, 1200, banner.width]}
+		sizes="(min-width: 1024px) calc(100vw - 17rem), calc(100vw - 1rem)"
+		loading="eager"
+		class="size-full object-cover object-[55%_28%]"
+	/>
+</div>
