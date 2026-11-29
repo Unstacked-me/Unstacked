@@ -18,6 +18,12 @@ const hasSidebar = Astro.slots.has('sidebar');
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
+		<!-- Apply a saved TL;DR Mode before the page shows, so the right text appears straight away -->
+		<script is:inline>
+			try {
+				if (localStorage.getItem('tldr-mode') === 'on') document.documentElement.dataset.tldr = 'on';
+			} catch {}
+		</script>
 	</head>
 	<body class="min-h-screen">
 		<Navbar />

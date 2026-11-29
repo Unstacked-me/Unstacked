@@ -13,6 +13,12 @@
 }
 
 /*
+ * `tldr:` applies while TL;DR Mode is on (<html data-tldr="on">, set by the switch).
+ * Mark the long version `tldr:hidden` and the short one `hidden tldr:block`.
+ */
+@custom-variant tldr (&:where([data-tldr="on"], [data-tldr="on"] *));
+
+/*
  * Colour tokens from the wireframe palette.
  * Light mode is the default; dark mode follows the OS setting, and can be
  * forced either way with <html data-theme="light|dark">.
