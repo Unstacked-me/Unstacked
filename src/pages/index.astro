@@ -1,18 +1,24 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { Image } from 'astro:assets';
+import heroImage from '../assets/home-hero.jpg';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 // Topic cards under the headline. Links point at the closest Unstack Me page for now.
 // A card without an `href` shows as "Coming soon" and isn't clickable.
-const cards: { label: string; href?: string; icon: keyof typeof cardIcons }[] = [
-	{ label: 'Home Ownership', href: '/unstackme/home-ownership', icon: 'home' },
-	{ label: 'Reducing debt', href: '/unstackme/bad-debt', icon: 'debt' },
+const cards: { label: string; blurb: string; href?: string; icon: keyof typeof cardIcons }[] = [
+	{ label: 'Home Ownership', blurb: 'Get on the property ladder', href: '/unstackme/home-ownership', icon: 'home' },
+	{ label: 'Reducing debt', blurb: 'Clear the costly stuff first', href: '/unstackme/bad-debt', icon: 'debt' },
 	// "Investing" is still coming soon, so this points at Pension matching for now.
-	{ label: 'Growing Wealth', href: '/unstackme/pension-matching', icon: 'wealth' },
+	{ label: 'Growing Wealth', blurb: 'Make your money work for you', href: '/unstackme/pension-matching', icon: 'wealth' },
 	// Add `href: '/unstackme/investing'` once that page exists.
-	{ label: 'Investing', icon: 'invest' },
+	{ label: 'Investing', blurb: 'Build long-term wealth', icon: 'invest' },
 ];
+
+// Frosted "glass" panel, like the floating screens in the background photo.
+const glass =
+	'border border-white/15 bg-white/[0.07] backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_30px_-12px_rgb(0_0_0/0.7)]';
 
 // Filled white icons (24×24).
 const cardIcons = {
@@ -27,53 +33,18 @@ const cardIcons = {
 
 <Layout title="Unstacked">
 	<section class="relative isolate overflow-hidden bg-[#231f20] text-[#f5f5f5]">
-		<!-- Generated background: tumbling stacks of blocks in greys and purples, with soft purple glows -->
+		<!-- Background photo, with a dark tint (stronger in the middle) so the headline stays readable -->
 		<div class="absolute inset-0 -z-10" aria-hidden="true">
-			<svg class="absolute inset-0 size-full" preserveAspectRatio="xMidYMid slice">
-				<defs>
-					<pattern id="stacks" width="180" height="150" patternUnits="userSpaceOnUse">
-						<!-- tall grey stack -->
-						<g fill="#3f3f46" fill-opacity="0.55">
-							<rect x="14" y="96" width="34" height="9" rx="3" />
-							<rect x="14" y="84" width="34" height="9" rx="3" />
-							<rect x="14" y="72" width="34" height="9" rx="3" />
-							<rect x="16" y="60" width="34" height="9" rx="3" transform="rotate(-6 33 64)" />
-						</g>
-						<!-- purple stack with a block sliding off -->
-						<g fill="#3f0472" fill-opacity="0.7">
-							<rect x="78" y="120" width="34" height="9" rx="3" />
-							<rect x="78" y="108" width="34" height="9" rx="3" />
-							<rect x="88" y="92" width="34" height="9" rx="3" transform="rotate(14 105 96)" />
-						</g>
-						<!-- small bright accent block, mid-fall -->
-						<rect x="136" y="40" width="22" height="7" rx="2.5" fill="#8d00f2" fill-opacity="0.35" transform="rotate(-24 147 43)" />
-						<!-- low grey stack -->
-						<g fill="#2e2a2b">
-							<rect x="120" y="134" width="34" height="9" rx="3" />
-							<rect x="122" y="122" width="34" height="9" rx="3" transform="rotate(4 139 126)" />
-						</g>
-						<!-- loose dark-purple block -->
-						<rect x="52" y="20" width="28" height="8" rx="3" fill="#3f0472" fill-opacity="0.45" transform="rotate(32 66 24)" />
-					</pattern>
-					<radialGradient id="glow-left" cx="12%" cy="88%" r="55%">
-						<stop offset="0" stop-color="#8d00f2" stop-opacity="0.35" />
-						<stop offset="1" stop-color="#8d00f2" stop-opacity="0" />
-					</radialGradient>
-					<radialGradient id="glow-right" cx="90%" cy="8%" r="50%">
-						<stop offset="0" stop-color="#3f0472" stop-opacity="0.55" />
-						<stop offset="1" stop-color="#3f0472" stop-opacity="0" />
-					</radialGradient>
-					<!-- darken the middle so the headline stays readable -->
-					<radialGradient id="centre-fade" cx="50%" cy="42%" r="45%">
-						<stop offset="0" stop-color="#231f20" stop-opacity="0.92" />
-						<stop offset="1" stop-color="#231f20" stop-opacity="0" />
-					</radialGradient>
-				</defs>
-				<rect width="100%" height="100%" fill="url(#stacks)" />
-				<rect width="100%" height="100%" fill="url(#glow-left)" />
-				<rect width="100%" height="100%" fill="url(#glow-right)" />
-				<rect width="100%" height="100%" fill="url(#centre-fade)" />
-			</svg>
+			<Image
+				src={heroImage}
+				alt=""
+				widths={[640, 1024, heroImage.width]}
+				sizes="100vw"
+				loading="eager"
+				fetchpriority="high"
+				class="size-full object-cover object-[60%_50%]"
+			/>
+			<div class="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgb(35_31_32/0.82)_0%,rgb(35_31_32/0.55)_45%,rgb(35_31_32/0.25)_100%)]"></div>
 		</div>
 
 		<div class="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-5xl flex-col items-center justify-center px-6 py-20 text-center lg:min-h-[calc(100dvh-3.5rem)]">
@@ -81,22 +52,27 @@ const cardIcons = {
 				Tired of feeling like the odds are stacked against you?
 			</h1>
 
+			<!-- Main action: bright brand purple with a soft glow, like the rising arrow in the photo -->
 			<a
 				href="/unstackme"
-				class={`mt-10 inline-flex items-center rounded-ui border border-white/80 bg-accent px-5 py-2 text-xs font-semibold text-white ${focusRing}`}
+				class={`mt-9 inline-flex items-center gap-2 rounded-ui bg-brand px-6 py-3 text-sm font-semibold text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.25),0_8px_32px_-4px_rgb(141_0_242/0.75)] ${focusRing}`}
 			>
 				Get Unstacked
+				<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M5 12h14m-6-6 6 6-6 6" />
+				</svg>
 			</a>
 
-			<!-- Topic cards: swipe on touch, arrows to scroll -->
-			<div class="mt-20 flex w-full max-w-md items-center gap-2 sm:max-w-lg" data-card-carousel>
+			<!-- Topic cards: exactly two per view on phones, three from 640px up. Swipe on touch; arrows (mouse/trackpad only) to scroll -->
+			<p class="mt-16 text-xs font-semibold tracking-[0.15em] text-white/60 uppercase">Or jump straight in</p>
+			<div class="mt-4 flex w-full max-w-xl items-center gap-2 sm:max-w-2xl" data-card-carousel>
 				<button
 					type="button"
-					class={`grid size-8 shrink-0 place-items-center rounded-ui transition-opacity disabled:opacity-30 ${focusRing}`}
+					class={`hidden size-9 shrink-0 place-items-center rounded-ui pointer-fine:grid ${glass} transition-opacity disabled:opacity-30 ${focusRing}`}
 					aria-label="Previous"
 					data-card-scroll="-1"
 				>
-					<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
 						<path d="m15 6-6 6 6 6" />
 					</svg>
 				</button>
@@ -106,17 +82,32 @@ const cardIcons = {
 						cards.map((card) => {
 							const Card = card.href ? 'a' : 'div';
 							return (
-								<li class="w-[calc((100%-1.5rem)/3)] min-w-28 shrink-0 snap-start">
+								<li class="w-[calc((100%-0.75rem)/2)] shrink-0 snap-start sm:w-[calc((100%-1.5rem)/3)]">
 									<Card
 										href={card.href}
-										class={`relative flex aspect-[5/4] flex-col items-center justify-center gap-2 rounded-ui border-2 border-brand bg-gradient-to-r from-gradient-start to-gradient-end px-2 text-center text-sm leading-tight text-white ${card.href ? focusRing : 'opacity-60'}`}
+										class={`flex h-full flex-col items-start gap-3 rounded-ui p-3 text-left text-white sm:p-4 ${
+											card.href ? `${glass} ${focusRing}` : 'border border-dashed border-white/20 bg-white/[0.03] backdrop-blur-md'
+										}`}
 										aria-disabled={card.href ? undefined : 'true'}
 									>
-										<svg class="size-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-											<path d={cardIcons[card.icon]} fill-rule="evenodd" />
-										</svg>
-										{card.label}
-										{!card.href && <span class="text-[10px] tracking-wide uppercase opacity-80">Coming soon</span>}
+										<span
+											class={`grid size-9 place-items-center rounded-ui border border-white/10 bg-black/30 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-md ${
+												card.href ? '' : 'text-white/50'
+											}`}
+										>
+											<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+												<path d={cardIcons[card.icon]} fill-rule="evenodd" />
+											</svg>
+										</span>
+										<span class="flex flex-col gap-1">
+											<span class={`text-sm leading-tight font-semibold ${card.href ? '' : 'text-white/60'}`}>{card.label}</span>
+											<span class="text-xs leading-snug text-white/60">{card.blurb}</span>
+										</span>
+										{!card.href && (
+											<span class="mt-auto rounded-ui bg-white/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/70 uppercase">
+												Coming soon
+											</span>
+										)}
 									</Card>
 								</li>
 							);
@@ -126,11 +117,11 @@ const cardIcons = {
 
 				<button
 					type="button"
-					class={`grid size-8 shrink-0 place-items-center rounded-ui transition-opacity disabled:opacity-30 ${focusRing}`}
+					class={`hidden size-9 shrink-0 place-items-center rounded-ui pointer-fine:grid ${glass} transition-opacity disabled:opacity-30 ${focusRing}`}
 					aria-label="Next"
 					data-card-scroll="1"
 				>
-					<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
 						<path d="m9 6 6 6-6 6" />
 					</svg>
 				</button>
