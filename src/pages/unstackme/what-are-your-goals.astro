@@ -1,0 +1,71 @@
+---
+/**
+ * /unstackme/what-are-your-goals — pick one or more goals.
+ * Each card is a toggle; the selection is saved in this browser
+ * (localStorage "unstackme-goals") so later steps can prioritise around it.
+ */
+import TopicPage from '../../components/TopicPage.astro';
+import Callout from '../../components/Callout.astro';
+import { goals, goalIcons } from '../../data/goals';
+---
+
+<TopicPage title="What are your goals?" slug="what-are-your-goals">
+	<p>
+		Everyone wants to improve their financial situation – whether that be by getting out of debt, buying a house, or
+		simply by being more diligent and living more comfortably. So now that we’ve got all of the boring stuff out of the
+		way, what is it you’re actually here for?
+	</p>
+
+	<!-- Goal picker: select as many as apply -->
+	<div class="my-8 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Your goals" data-goal-picker>
+		{
+			goals.map((goal) => (
+				<button
+					type="button"
+					class="group relative flex flex-col items-center gap-3 rounded-ui border border-ink/10 bg-white px-3 py-5 text-center text-sm font-semibold transition-colors aria-pressed:border-accent aria-pressed:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2 dark:aria-pressed:border-accent-text dark:aria-pressed:bg-tint"
+					aria-pressed="false"
+					data-goal={goal.id}
+				>
+					<!-- tick shown when selected -->
+					<span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-accent text-white group-aria-pressed:grid dark:bg-accent-text">
+						<svg class="size-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+							<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0" />
+						</svg>
+					</span>
+					<span class="grid size-11 place-items-center rounded-ui bg-tint text-accent-text group-aria-pressed:bg-accent group-aria-pressed:text-white dark:group-aria-pressed:bg-accent-text">
+						<svg class="size-5" viewBox={goalIcons[goal.id].viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+							{goalIcons[goal.id].paths.map((d) => (
+								<path d={d} />
+							))}
+						</svg>
+					</span>
+					{goal.label}
+				</button>
+			))
+		}
+	</div>
+
+	<Callout tone="info">Note – You can select multiple goals, and they will be prioritised accordingly.</Callout>
+</TopicPage>
+
+<script>
+	const KEY = 'unstackme-goals';
+	const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-goal]')];
+
+	let saved: string[] = [];
+	try {
+		saved = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+	} catch {}
+	for (const button of buttons) {
+		button.setAttribute('aria-pressed', String(saved.includes(button.dataset.goal!)));
+		button.addEventListener('click', () => {
+			button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+			const selected = buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.goal);
+			try {
+				localStorage.setItem(KEY, JSON.stringify(selected));
+			} catch {
+				// Storage unavailable: selection still works for this visit.
+			}
+		});
+	}
+</script>
