@@ -68,3 +68,18 @@ export const hiddenOnGuidedStart = (sections: SidebarSection[], current: string 
 	const here = items.findIndex((i) => i.slug === current);
 	return here >= 0 && !!items[here].guidedStart && items.indexOf(item) > here;
 };
+
+/** Guide pages in reading order (coming-soon items have no page, so they're skipped). */
+export const guidePages = (sections: SidebarSection[]) => allItems(sections).filter((item) => !item.comingSoon);
+
+/** Where a guide sits in the journey: step number, total, and the pages either side. */
+export const guidePosition = (sections: SidebarSection[], slug: string) => {
+	const pages = guidePages(sections);
+	const index = pages.findIndex((page) => page.slug === slug);
+	return {
+		step: index + 1,
+		total: pages.length,
+		previous: index > 0 ? pages[index - 1] : undefined,
+		next: index >= 0 && index < pages.length - 1 ? pages[index + 1] : undefined,
+	};
+};

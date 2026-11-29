@@ -1,5 +1,6 @@
 ---
 import TopicPage from '../../components/TopicPage.astro';
+import Accordion from '../../components/Accordion.astro';
 import AccordionItem from '../../components/AccordionItem.astro';
 ---
 
@@ -17,7 +18,8 @@ import AccordionItem from '../../components/AccordionItem.astro';
 		</p>
 	</div>
 
-	<div class="mt-8 space-y-3">
+	<div class="mt-8">
+	<Accordion>
 		<AccordionItem question="What is an emergency buffer for?">
 			<p>
 				This emergency buffer will allow you to handle unexpected costs such as vet bills, car repairs, emergency
@@ -39,5 +41,6 @@ import AccordionItem from '../../components/AccordionItem.astro';
 				gets filled back up again before continuing with any of the following sections.
 			</p>
 		</AccordionItem>
+	</Accordion>
 	</div>
 </TopicPage>

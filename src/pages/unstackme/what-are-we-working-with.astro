@@ -5,11 +5,13 @@
  * Nothing here is saved or sent anywhere; the file picker only reads the name.
  */
 import TopicPage from '../../components/TopicPage.astro';
+import Callout from '../../components/Callout.astro';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-// Dark purple button with a thin outline ring, as in the wireframe.
-const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-xs font-semibold text-white ring-1 ring-accent ring-offset-2 ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:ring-offset-layer-2 ${focusRing}`;
+// Solid accent button (main action) and an outlined one (secondary, e.g. Back).
+const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`;
+const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-ui border border-accent px-5 py-2 text-sm font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-40 dark:border-accent-text dark:text-accent-text ${focusRing}`;
 
 const field =
 	'h-10 w-full rounded-ui border border-ink/60 bg-white px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:border-line dark:bg-layer-1';
@@ -59,11 +61,14 @@ const incomeFields = [
 			This CSV can be uploaded to see a visual representation of your current finances. It will also significantly
 			enhance your future steps in Unstack Me.
 		</p>
-		<p>Remember – whatever the numbers say, this is just your starting point.</p>
+		</div>
+
+	<div class="mt-5">
+		<Callout>Remember – whatever the numbers say, this is just your starting point.</Callout>
 	</div>
 
 	<!-- Guided webform, part 1 -->
-	<form class="relative my-8 flex overflow-hidden rounded-ui border border-ink/15 bg-white dark:border-line dark:bg-layer-2" data-income-form>
+	<form class="relative my-8 flex overflow-hidden rounded-ui border border-ink/10 bg-white dark:border-line dark:bg-layer-2" data-income-form>
 		<div class="flex flex-1 flex-col gap-4 p-6 text-sm">
 			<h2 class="text-lg font-semibold text-accent-text">Income (Part 1)</h2>
 
@@ -96,14 +101,14 @@ const incomeFields = [
 			}
 
 			<div class="mt-2 flex justify-between gap-3">
-				<button type="button" class={button} disabled>Back</button>
+				<button type="button" class={buttonOutline} disabled>Back</button>
 				<!-- Desktop: sits over the bottom-right of the pattern panel -->
 				<button type="button" class={`${button} lg:absolute lg:bottom-6 lg:right-6 lg:z-10`}>Next</button>
 			</div>
 		</div>
 
 		<!-- Decorative pattern panel (desktop only), filling the right half of the card -->
-		<div class="hidden w-1/2 shrink-0 text-ink/25 lg:block dark:text-on-sidebar/15" aria-hidden="true">
+		<div class="hidden w-1/2 shrink-0 text-ink/15 lg:block dark:text-on-sidebar/10" aria-hidden="true">
 			<svg class="size-full" preserveAspectRatio="xMidYMid slice">
 				<defs>
 					<!-- Domes sitting on each row, with upside-down domes hanging between them -->
@@ -120,10 +125,9 @@ const incomeFields = [
 		</div>
 	</form>
 
-	<p>
-		Note: We will NOT save any of your data. This means that the CSV will need to be reuploaded every time you visit
-		this site.
-	</p>
+	<Callout tone="info">
+		<strong>Your data stays with you.</strong> We will NOT save any of your data. This means that the CSV will need to be reuploaded every time you visit this site.
+	</Callout>
 </TopicPage>
 
 <script>

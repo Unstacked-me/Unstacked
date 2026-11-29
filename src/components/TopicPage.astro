@@ -1,24 +1,27 @@
 ---
 /**
- * Shared frame for an Unstack Me topic page: page title, sidebar (with this
- * topic selected), and the content column with the centred accent heading.
- * Put the page's content in the default slot, and anything for the top-right
- * corner (e.g. <TldrToggle />) in slot="top".
+ * Shared frame for an Unstack Me guide page:
+ * banner, TL;DR switch, "Step N of M" line, centred accent title, the page's
+ * content (default slot), then Previous / Next links to the neighbouring guides.
  */
 import Layout from '../layouts/Layout.astro';
 import Sidebar from './Sidebar.astro';
 import PageBanner from './PageBanner.astro';
-import { unstackMeSidebar } from '../data/unstackMe';
+import TldrToggle from './TldrToggle.astro';
+import { unstackMeSidebar, guidePosition } from '../data/unstackMe';
 
 interface Props {
 	/** Heading shown on the page (also used in the browser tab title). */
 	title: string;
-	/** This topic's slug, e.g. "emergency-buffer", so the sidebar can highlight it. */
+	/** This guide's slug, e.g. "emergency-buffer". */
 	slug: string;
 }
 
 const { title, slug } = Astro.props;
-const hasTop = Astro.slots.has('top');
+const { step, total, previous, next } = guidePosition(unstackMeSidebar, slug);
+
+const navCard =
+	'flex flex-col gap-0.5 rounded-ui border border-ink/10 bg-white px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2';
 ---
 
 <Layout title={`${title} · Unstack Me`}>
@@ -26,9 +29,44 @@ const hasTop = Astro.slots.has('top');
 
 	<PageBanner />
 
-	<article class="mx-auto max-w-3xl px-6 py-10 text-[15px] font-medium leading-snug text-ink">
-		{hasTop && <div class="-mt-4 mb-4 flex justify-end"><slot name="top" /></div>}
-		<h1 class="mb-8 text-center text-3xl font-normal text-accent-text">{title}</h1>
-		<slot />
+	<article class="mx-auto max-w-2xl px-6 pt-5 pb-12 text-base leading-relaxed text-ink">
+		<div class="flex justify-end"><TldrToggle /></div>
+
+		<header class="mt-4 mb-8 text-center">
+			{
+				step > 0 && (
+					<p class="mb-2 text-xs font-semibold tracking-[0.12em] text-ink/55 uppercase">
+						Unstack Me · Step {step} of {total}
+					</p>
+				)
+			}
+			<h1 class="text-3xl font-normal text-accent-text text-balance">{title}</h1>
+		</header>
+
+		<div class="guide-content">
+			<slot />
+		</div>
+
+		<!-- Previous / Next guide -->
+		{
+			(previous || next) && (
+				<nav aria-label="Guide pages" class="mt-12 grid gap-3 border-t border-ink/10 pt-8 sm:grid-cols-2 dark:border-line">
+					{previous ? (
+						<a href={`/unstackme/${previous.slug}`} class={navCard}>
+							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">← Previous</span>
+							<span class="font-semibold">{previous.label}</span>
+						</a>
+					) : (
+						<span class="hidden sm:block" />
+					)}
+					{next && (
+						<a href={`/unstackme/${next.slug}`} class={`${navCard} items-end text-right`}>
+							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">Next →</span>
+							<span class="font-semibold text-accent-text">{next.label}</span>
+						</a>
+					)}
+				</nav>
+			)
+		}
 	</article>
 </Layout>

@@ -4,9 +4,10 @@
  * without JavaScript and works with the keyboard; the script below adds a
  * smooth slide open/closed in every browser. Put the answer in the default slot.
  *
- * <AccordionItem question="What is an emergency buffer for?">
- *   <p>…</p>
- * </AccordionItem>
+ * Wrap items in <Accordion> to group them into one card:
+ * <Accordion>
+ *   <AccordionItem question="What is an emergency buffer for?"><p>…</p></AccordionItem>
+ * </Accordion>
  */
 interface Props {
 	question: string;
@@ -19,14 +20,14 @@ const { question, open = false } = Astro.props;
 
 <details
 	class:list={[
-		'group rounded-ui border border-ink/15 bg-white dark:border-line dark:bg-layer-2',
+		'group',
 		{ 'is-open': open },
 	]}
 	open={open}
 	data-accordion
 >
 	<summary
-		class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-ui px-5 py-4 font-bold [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+		class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-bold [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
 	>
 		{question}
 		<svg

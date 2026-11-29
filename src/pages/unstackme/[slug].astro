@@ -1,16 +1,16 @@
 ---
 /**
- * One page per Unstack Me sidebar item: /unstackme/<slug>.
- * Placeholder for now (sidebar only, empty content); give a topic its own
- * content by adding src/pages/unstackme/<slug>.astro, which takes priority.
+ * One page per Unstack Me guide: /unstackme/<slug>.
+ * Placeholder until the guide is written: title, a "coming soon" note and the
+ * Previous / Next links. Give a guide its own content by adding
+ * src/pages/unstackme/<slug>.astro, which replaces this placeholder.
  */
-import Layout from '../../layouts/Layout.astro';
-import Sidebar from '../../components/Sidebar.astro';
-import PageBanner from '../../components/PageBanner.astro';
+import TopicPage from '../../components/TopicPage.astro';
+import Callout from '../../components/Callout.astro';
 import { unstackMeSidebar } from '../../data/unstackMe';
 
 export function getStaticPaths() {
-	// Topics that already have their own page file (e.g. budgeting.astro) are skipped here.
+	// Guides that already have their own page file (e.g. budgeting.astro) are skipped here.
 	const ownPages = Object.keys(import.meta.glob('./*.astro'))
 		.map((file) => file.replace(/^\.\/(.*)\.astro$/, '$1'))
 		.filter((name) => !name.startsWith('['));
@@ -25,13 +25,8 @@ const { slug } = Astro.params;
 const { label } = Astro.props;
 ---
 
-<Layout title={`${label} · Unstack Me`}>
-	<Sidebar
-		slot="sidebar"
-		sections={unstackMeSidebar}
-		label="Unstack Me"
-		basePath="/unstackme"
-		current={slug}
-	/>
-	<PageBanner />
-</Layout>
+<TopicPage title={label} slug={slug}>
+	<Callout tone="info">
+		<strong>This guide is on its way.</strong> We're still writing it – in the meantime, carry on to the next step below.
+	</Callout>
+</TopicPage>
