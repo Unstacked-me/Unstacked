@@ -7,6 +7,10 @@ import tailwindcss from '@tailwindcss/vite';
 // https://astro.build/config
 export default defineConfig({
   integrations: [svelte()],
+  redirects: {
+    // The section starts at its intro page.
+    '/unstackme': '/unstackme/what-is-unstacked',
+  },
   vite: {
     plugins: [tailwindcss()]
   }

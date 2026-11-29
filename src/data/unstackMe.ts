@@ -2,10 +2,15 @@ import type { Icon } from './icons';
 
 export interface SidebarItem {
 	label: string;
-	/** Anchor id of the matching section on the page. */
+	/** Page address: `${basePath}/${slug}`. */
 	slug: string;
 	/** Shown greyed out with "(coming soon)" and not clickable. */
 	comingSoon?: boolean;
+	/**
+	 * Guided start: on this page, the items after it are hidden (sidebar and mobile
+	 * bar) until the visitor has been further into the section.
+	 */
+	guidedStart?: boolean;
 }
 
 export interface SidebarSection {
@@ -16,15 +21,15 @@ export interface SidebarSection {
 	items: SidebarItem[];
 }
 
-/** Sidebar for /unstackme. Each item links to `#slug` on that page. */
+/** Sidebar for /unstackme. Each item links to its own page, /unstackme/<slug>. */
 export const unstackMeSidebar: SidebarSection[] = [
 	{
 		title: 'Unstack Me',
 		icon: 'goals',
 		open: true,
 		items: [
-			{ label: 'Introduction', slug: 'introduction' },
-			{ label: 'What are your goals?', slug: 'what-are-your-goals' },
+			{ label: 'What is Unstacked?', slug: 'what-is-unstacked', guidedStart: true },
+			{ label: 'What are your goals?', slug: 'what-are-your-goals', guidedStart: true },
 			{ label: 'Overview', slug: 'overview' },
 			{ label: 'What are we working with?', slug: 'what-are-we-working-with' },
 			{ label: 'Budgeting', slug: 'budgeting' },
@@ -46,3 +51,20 @@ export const unstackMeSidebar: SidebarSection[] = [
 		items: [],
 	},
 ];
+
+/** Every item in order, across all sections. */
+export const allItems = (sections: SidebarSection[]) => sections.flatMap((section) => section.items);
+
+/** Position of the current page in `allItems` (-1 if it isn't one of them). */
+export const journeyIndex = (sections: SidebarSection[], current?: string) =>
+	allItems(sections).findIndex((item) => item.slug === current);
+
+/**
+ * True for items that start hidden because the current page is a guided start and
+ * they come after it. (A script un-hides them for visitors who have been further.)
+ */
+export const hiddenOnGuidedStart = (sections: SidebarSection[], current: string | undefined, item: SidebarItem) => {
+	const items = allItems(sections);
+	const here = items.findIndex((i) => i.slug === current);
+	return here >= 0 && !!items[here].guidedStart && items.indexOf(item) > here;
+};

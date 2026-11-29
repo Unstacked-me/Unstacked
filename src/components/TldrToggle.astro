@@ -1,0 +1,164 @@
+---
+/**
+ * "TL;DR Mode" switch, styled and animated like Google's Material 3 switch
+ * (without the check-mark icon).
+ *
+ * For now it only remembers its position: it saves `tldr-mode` in localStorage
+ * and sets <html data-tldr="on|off">, so content can react to it later.
+ */
+const id = 'tldr-switch';
+---
+
+<div class="flex items-center gap-3">
+	<label for={id} class="cursor-pointer text-sm font-medium text-ink">TL;DR Mode</label>
+	<button id={id} type="button" role="switch" aria-checked="false" class="tldr-switch" data-tldr-switch>
+		<span class="tldr-handle" aria-hidden="true"></span>
+	</button>
+</div>
+
+<style>
+	/* Material 3 switch: 52×32 track, 2px outline; handle 16px off, 24px on, 28px pressed. */
+	.tldr-switch {
+		--ease: cubic-bezier(0.2, 0, 0, 1); /* M3 standard easing */
+		position: relative;
+		width: 52px;
+		height: 32px;
+		flex-shrink: 0;
+		border: 2px solid #79747e;
+		border-radius: 9999px;
+		background: #e6e0e9;
+		cursor: pointer;
+		transition:
+			background-color 250ms var(--ease),
+			border-color 250ms var(--ease);
+	}
+	.tldr-handle {
+		position: absolute;
+		top: 6px;
+		left: 6px;
+		width: 16px;
+		height: 16px;
+		border-radius: 9999px;
+		background: #79747e;
+		/* 40px state-layer circle around the handle, shown on hover/focus */
+		box-shadow: 0 0 0 12px transparent;
+		transition:
+			left 300ms var(--ease),
+			top 300ms var(--ease),
+			width 300ms var(--ease),
+			height 300ms var(--ease),
+			background-color 250ms var(--ease),
+			box-shadow 150ms linear;
+	}
+
+	/* On */
+	.tldr-switch[aria-checked='true'] {
+		border-color: transparent;
+		background: var(--tint);
+	}
+	.tldr-switch[aria-checked='true'] .tldr-handle {
+		top: 2px;
+		left: 22px;
+		width: 24px;
+		height: 24px;
+		background: var(--accent);
+		box-shadow: 0 0 0 8px transparent;
+	}
+
+	/* Pressed: handle swells to 28px */
+	.tldr-switch:active .tldr-handle {
+		top: 0;
+		left: 0;
+		width: 28px;
+		height: 28px;
+		box-shadow: 0 0 0 6px rgb(0 0 0 / 0.1);
+	}
+	.tldr-switch[aria-checked='true']:active .tldr-handle {
+		left: 20px;
+	}
+
+	/* Hover / keyboard focus: faint state layer */
+	.tldr-switch:hover .tldr-handle,
+	.tldr-switch:focus-visible .tldr-handle {
+		box-shadow: 0 0 0 12px rgb(0 0 0 / 0.08);
+	}
+	.tldr-switch[aria-checked='true']:hover .tldr-handle,
+	.tldr-switch[aria-checked='true']:focus-visible .tldr-handle {
+		box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 12%, transparent);
+	}
+	.tldr-switch:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 4px;
+	}
+
+	/* Dark mode (follows the OS, or <html data-theme="dark">): same shapes, darker palette */
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme='light'])) .tldr-switch {
+			border-color: #938f99;
+			background: #36343b;
+		}
+		:global(:root:not([data-theme='light'])) .tldr-switch .tldr-handle {
+			background: #938f99;
+		}
+		:global(:root:not([data-theme='light'])) .tldr-switch[aria-checked='true'] {
+			border-color: transparent;
+			background: var(--brand);
+		}
+		:global(:root:not([data-theme='light'])) .tldr-switch[aria-checked='true'] .tldr-handle {
+			background: #f5f5f5;
+		}
+	}
+	:global([data-theme='dark']) .tldr-switch {
+		border-color: #938f99;
+		background: #36343b;
+	}
+	:global([data-theme='dark']) .tldr-switch .tldr-handle {
+		background: #938f99;
+	}
+	:global([data-theme='dark']) .tldr-switch[aria-checked='true'] {
+		border-color: transparent;
+		background: var(--brand);
+	}
+	:global([data-theme='dark']) .tldr-switch[aria-checked='true'] .tldr-handle {
+		background: #f5f5f5;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tldr-switch,
+		.tldr-handle {
+			transition: none;
+		}
+	}
+</style>
+
+<script>
+	const KEY = 'tldr-mode';
+	for (const toggle of document.querySelectorAll<HTMLButtonElement>('[data-tldr-switch]')) {
+		const set = (on: boolean, save = true) => {
+			toggle.setAttribute('aria-checked', String(on));
+			document.documentElement.dataset.tldr = on ? 'on' : 'off';
+			if (save) {
+				try {
+					localStorage.setItem(KEY, on ? 'on' : 'off');
+				} catch {
+					// Storage unavailable: the switch still works for this page view.
+				}
+			}
+		};
+
+		let saved = false;
+		try {
+			saved = localStorage.getItem(KEY) === 'on';
+		} catch {}
+		// Show the remembered position without animating on load.
+		toggle.style.transition = 'none';
+		toggle.querySelector<HTMLElement>('.tldr-handle')!.style.transition = 'none';
+		set(saved, false);
+		requestAnimationFrame(() => {
+			toggle.style.transition = '';
+			toggle.querySelector<HTMLElement>('.tldr-handle')!.style.transition = '';
+		});
+
+		toggle.addEventListener('click', () => set(toggle.getAttribute('aria-checked') !== 'true'));
+	}
+</script>

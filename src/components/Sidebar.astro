@@ -9,7 +9,7 @@
  */
 import BottomNav from './BottomNav.astro';
 import { icons } from '../data/icons';
-import type { SidebarSection } from '../data/unstackMe';
+import { hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
 	sections: SidebarSection[];
@@ -32,6 +32,7 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 <aside
 	class="hidden bg-sidebar px-4 py-6 text-on-sidebar lg:sticky lg:top-14 lg:block lg:h-[calc(100dvh-3.5rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto"
 	data-sidebar
+	data-journey-current={journeyIndex(sections, current)}
 >
 	<nav aria-label={label} class="flex flex-col gap-4">
 		{
@@ -71,13 +72,13 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 						{section.items.length === 0 && <li class="px-2 py-1 text-[13px] opacity-60">Coming soon</li>}
 						{section.items.map((item) =>
 							item.comingSoon ? (
-								<li>
+								<li class="data-journey-later:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined}>
 									<span class="block px-2 py-1 text-[13px] opacity-60" aria-disabled="true">
 										{item.label} (coming soon)
 									</span>
 								</li>
 							) : (
-								<li>
+								<li class="data-journey-later:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined}>
 									<a
 										href={`${basePath}/${item.slug}`}
 										class={`block rounded-ui px-2 py-1 text-[13px] aria-[current=page]:bg-sidebar-hover ${hoverBg} ${focusRing}`}
@@ -96,3 +97,25 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 </aside>
 
 <BottomNav sections={sections} label={label} basePath={basePath} current={current} />
+
+<!--
+	Guided start: on pages like "What is Unstacked?", the later items start hidden.
+	Remember the furthest page this visitor has reached, and if they've already been
+	beyond this one, show everything. Runs straight away, before the page is shown.
+-->
+<script is:inline>
+	(() => {
+		const current = Number(document.querySelector('[data-journey-current]')?.dataset.journeyCurrent ?? -1);
+		if (current < 0) return;
+		let furthest = -1;
+		try {
+			furthest = Number(localStorage.getItem('unstackme-furthest') ?? -1);
+			if (current > furthest) localStorage.setItem('unstackme-furthest', String(current));
+		} catch {
+			// Storage unavailable: just keep the guided view.
+		}
+		if (furthest > current) {
+			document.querySelectorAll('[data-journey-later]').forEach((el) => el.removeAttribute('data-journey-later'));
+		}
+	})();
+</script>

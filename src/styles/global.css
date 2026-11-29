@@ -23,6 +23,16 @@
   --accent: #3f0472; /* content headings and buttons */
   --accent-text: #3f0472; /* headings on the page background */
 
+  /*
+   * Brand gradient stops, used by every gradient on the site (borders, buttons,
+   * icons, cards, highlights). For now both are #3f0472, so they show as solid.
+   * To bring back the purple → navy gradient: var(--brand) and var(--brand-deep).
+   */
+  --gradient-start: var(--accent);
+  --gradient-end: var(--accent);
+  /* Light purple for panels, card backgrounds and the TL;DR switch (solid, no transparency). */
+  --tint: #e5d7ef;
+
   --bg: #f5f5f5;
   --layer-1: #f5f5f5; /* navbar */
   --layer-2: #ffffff; /* pills, inputs */
@@ -42,6 +52,7 @@
     --sidebar: #1e1e1e;
     --content: #121212;
     --accent-text: #8d00f2;
+    --tint: #2e1d3b; /* solid dark purple for cards */
   }
 }
 
@@ -54,6 +65,7 @@
   --sidebar: #1e1e1e;
   --content: #121212;
   --accent-text: #8d00f2;
+  --tint: #2e1d3b; /* solid dark purple for cards */
 }
 
 @theme {
@@ -66,6 +78,9 @@
   --color-brand-deep: var(--brand-deep);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
+  --color-gradient-start: var(--gradient-start);
+  --color-gradient-end: var(--gradient-end);
+  --color-tint: var(--tint);
   --color-bg: var(--bg);
   --color-layer-1: var(--layer-1);
   --color-layer-2: var(--layer-2);
@@ -78,7 +93,7 @@
 }
 
 /*
- * 1px border painted with the brand gradient (same as the "How to use" fill),
+ * 1px border painted with the brand gradient (--gradient-start → --gradient-end),
  * over a fill colour (white by default; change with `[--fill:…]`). Pair with
  * `border` for the width; undo in dark mode with `dark:bg-none dark:border-line`.
  */
@@ -86,27 +101,22 @@
   border-color: transparent;
   background-image:
     linear-gradient(var(--fill, var(--layer-2)), var(--fill, var(--layer-2))),
-    linear-gradient(to right, var(--brand), var(--brand-deep));
+    linear-gradient(to right, var(--gradient-start), var(--gradient-end));
   background-origin: border-box;
   background-clip: padding-box, border-box;
 }
 
 /*
- * Mobile tab bar: gradient border, filled with the brand gradient at 5% over
- * solid #f5f5f5 (layer 1). Undo in dark mode like `border-gradient`.
+ * Mobile tab bar: gradient border, filled with the light purple tint (--tint).
+ * Undo in dark mode like `border-gradient`.
  */
 @utility border-gradient-tinted {
   border-color: transparent;
   background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--brand) 5%, transparent),
-      color-mix(in srgb, var(--brand-deep) 5%, transparent)
-    ),
-    linear-gradient(var(--layer-1), var(--layer-1)),
-    linear-gradient(to right, var(--brand), var(--brand-deep));
+    linear-gradient(var(--tint), var(--tint)),
+    linear-gradient(to right, var(--gradient-start), var(--gradient-end));
   background-origin: border-box;
-  background-clip: padding-box, padding-box, border-box;
+  background-clip: padding-box, border-box;
 }
 
 /*
@@ -124,7 +134,7 @@
   width: 300%;
   aspect-ratio: 1;
   translate: -50% -50%;
-  background-image: linear-gradient(to right, var(--brand) 33.333%, var(--brand-deep) 66.667%);
+  background-image: linear-gradient(to right, var(--gradient-start) 33.333%, var(--gradient-end) 66.667%);
   pointer-events: none;
 }
 

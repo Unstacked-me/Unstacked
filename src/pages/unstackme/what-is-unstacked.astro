@@ -1,0 +1,82 @@
+---
+/**
+ * /unstackme/what-is-unstacked — start of the Unstack Me section (replaces the
+ * old Introduction page). A guided start: the sidebar only shows this page until
+ * the visitor moves on.
+ */
+import TopicPage from '../../components/TopicPage.astro';
+import TldrToggle from '../../components/TldrToggle.astro';
+
+// Two ways through the section. Icons are Bootstrap Icons (16×16 viewBox, MIT licence).
+const paths = [
+	{
+		title: 'The Full Unstack',
+		description:
+			'The full in-depth Unstacked experience. Packed with in depth explanations and visuals (TL;DR Mode Included).',
+		href: '/unstackme/what-are-your-goals',
+		// bi-layers-half
+		icon: [
+			'M8.235 1.559a.5.5 0 0 0-.47 0l-7.5 4a.5.5 0 0 0 0 .882L3.188 8 .264 9.559a.5.5 0 0 0 0 .882l7.5 4a.5.5 0 0 0 .47 0l7.5-4a.5.5 0 0 0 0-.882L12.813 8l2.922-1.559a.5.5 0 0 0 0-.882zM8 9.433 1.562 6 8 2.567 14.438 6z',
+		],
+	},
+	{
+		title: 'Fast Tracks',
+		description: 'A streamlined and more action driven experience with less reading',
+		// No destination yet: add an `href` to make this card a link.
+		href: undefined,
+		// bi-fast-forward-circle
+		icon: [
+			'M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16',
+			'M4.271 5.055a.5.5 0 0 1 .52.038L8 7.386V5.5a.5.5 0 0 1 .79-.407l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 8 10.5V8.614l-3.21 2.293A.5.5 0 0 1 4 10.5v-5a.5.5 0 0 1 .271-.445',
+		],
+	},
+];
+---
+
+<TopicPage title="What is Unstacked?" slug="what-is-unstacked">
+	<TldrToggle slot="top" />
+
+	<div class="space-y-5">
+		<p>
+			Tired of constantly hearing that you just need to stop buying coffee or paying for Netflix and you will have no
+			more financial problems? Tired of being told that you just need to pull yourself together when the landscape has
+			quite clearly changed and the odds are stacked against you?
+		</p>
+		<p>
+			That’s why I created Unstacked. Unstacked isn’t designed to be some sort of magic bullet that will make you rich
+			overnight, fix all of your problems in one fell swoop. It’s designed to give you the tools to improve your
+			situation. Yes, house prices are now far higher than they ever have been, the cost of living keeps climbing, and
+			salaries clearly aren’t keeping up. The only thing we have control over is our own stack – so why not take our
+			stack and prove the system wrong, that we can do just as much or more than previous generations with a shorter
+			stack!
+		</p>
+	</div>
+
+	<!-- Two routes through the section -->
+	<div class="mx-auto mt-8 grid max-w-md gap-4 sm:grid-cols-2">
+		{
+			paths.map((path) => {
+				const Card = path.href ? 'a' : 'div';
+				return (
+					// Gradient border (--gradient-start → --gradient-end), white gap, then the light purple panel.
+					<Card
+						href={path.href}
+						class="block rounded-ui bg-gradient-to-br from-gradient-start to-gradient-end p-0.5 dark:bg-none dark:bg-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+					>
+						<div class="h-full rounded-ui-inner bg-content p-1.5 dark:bg-layer-2">
+							<div class="flex h-full flex-col items-center gap-3 rounded-ui bg-tint px-5 py-8 text-center">
+								<svg class="size-10 text-ink" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+									{path.icon.map((d) => (
+										<path d={d} />
+									))}
+								</svg>
+								<h2 class="text-xl font-bold text-ink">{path.title}</h2>
+								<p class="text-sm">{path.description}</p>
+							</div>
+						</div>
+					</Card>
+				);
+			})
+		}
+	</div>
+</TopicPage>
