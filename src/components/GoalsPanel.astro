@@ -1,0 +1,105 @@
+---
+/**
+ * "Change goals" button and the panel it opens, for guide pages after
+ * "What are your goals?". The panel shows the same goal cards; "Save goals"
+ * confirms them, and the page reloads with the journey filtered to match
+ * (or moves on, if this page is no longer part of it).
+ */
+import GoalPicker from './GoalPicker.astro';
+import { brandButton } from '../data/styles';
+
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+---
+
+<button
+	type="button"
+	class={`inline-flex items-center gap-1.5 rounded-ui border border-ink/15 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-tint dark:border-line ${focusRing}`}
+	aria-haspopup="dialog"
+	data-goals-open
+>
+	<!-- bi-bullseye -->
+	<svg class="size-3.5 text-accent-text" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+		<path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+		<path d="M8 13A5 5 0 1 1 8 3a5 5 0 0 1 0 10m0 1A6 6 0 1 0 8 2a6 6 0 0 0 0 12" />
+		<path d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6m0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
+		<path d="M9.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
+	</svg>
+	Change goals
+</button>
+
+<dialog
+	class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-ui bg-content p-0 text-ink shadow-[0_20px_60px_-15px_rgb(0_0_0/0.5)] backdrop:bg-black/50 backdrop:backdrop-blur-sm dark:border dark:border-line dark:bg-layer-1"
+	aria-labelledby="goals-panel-title"
+	data-goals-panel
+>
+	<div class="p-5 sm:p-6">
+		<div class="flex items-start justify-between gap-4">
+			<div>
+				<h2 id="goals-panel-title" class="text-xl text-accent-text">Change your goals</h2>
+				<p class="mt-1 text-sm text-ink/70">Pages for goals you don’t pick are left out of your journey.</p>
+			</div>
+			<button
+				type="button"
+				class={`-mt-1 -mr-1 grid size-8 shrink-0 place-items-center rounded-ui text-ink/60 transition-colors hover:bg-tint hover:text-ink ${focusRing}`}
+				aria-label="Close"
+				data-goals-close
+			>
+				<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+					<path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8z" />
+				</svg>
+			</button>
+		</div>
+
+		<GoalPicker class="mt-5" />
+
+		<div class="mt-6 flex items-center justify-end gap-3">
+			<button type="button" class={`h-10 rounded-ui px-4 text-sm font-semibold text-ink/70 transition-colors hover:bg-tint hover:text-ink ${focusRing}`} data-goals-close>
+				Cancel
+			</button>
+			<button type="button" class={brandButton} data-spin-on-hover data-goals-save>
+				<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
+				Save goals
+			</button>
+		</div>
+	</div>
+</dialog>
+
+<script>
+	import { confirmPicks, inJourney, journeyData, nextInJourney, readPicks, readPlan } from '../scripts/journey';
+
+	const panel = document.querySelector<HTMLDialogElement>('[data-goals-panel]');
+	const picker = panel?.querySelector<HTMLElement>('[data-goal-picker]');
+
+	if (panel && picker) {
+		document.querySelector('[data-goals-open]')?.addEventListener('click', () => {
+			// Show the goals the journey is following now (cards ticked but never confirmed don't count).
+			const plan = readPlan();
+			const picks = readPicks();
+			const current = plan === null ? picks : plan.length ? plan : picks.includes('unsure') ? ['unsure'] : [];
+			picker.dispatchEvent(new CustomEvent('goal-picker:reset', { detail: current }));
+			panel.showModal();
+		});
+
+		for (const close of panel.querySelectorAll('[data-goals-close]')) {
+			close.addEventListener('click', () => panel.close());
+		}
+		// Clicking the dimmed backdrop closes it too.
+		panel.addEventListener('click', (event) => {
+			if (event.target === panel) panel.close();
+		});
+
+		panel.querySelector('[data-goals-save]')?.addEventListener('click', () => {
+			const ticked = [...picker.querySelectorAll<HTMLElement>('[data-goal][aria-pressed="true"]')].map((b) => b.dataset.goal!);
+			const plan = confirmPicks(ticked);
+			const { pages, slug } = journeyData();
+			const here = pages.find((page) => page.slug === slug);
+			if (!here || inJourney(here, plan)) {
+				window.location.reload();
+			} else {
+				// This page has dropped out of the journey: carry on to the next one that's still in it.
+				const next = nextInJourney(pages, slug, plan);
+				window.location.href = next ? `/unstackme/${next.slug}` : '/unstackme';
+			}
+		});
+	}
+</script>

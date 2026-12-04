@@ -1,0 +1,95 @@
+---
+/**
+ * The goal cards from "What are your goals?", also used in the Change goals panel.
+ * Each card is a toggle; "Not sure yet" can't be combined with the others.
+ *
+ * With `autosave`, every change is saved straight away ("unstackme-goals"), and a
+ * ?goal=<id> link (from the home page cards) adds that goal on arrival.
+ * Without it, the owner reads the ticked cards itself (see GoalsPanel).
+ */
+import { goals, goalIcons } from '../data/goals';
+
+interface Props {
+	autosave?: boolean;
+	/** Extra classes for the grid, e.g. spacing. */
+	class?: string;
+}
+
+const { autosave = false, class: className = '' } = Astro.props;
+---
+
+<div
+	class={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${className}`}
+	role="group"
+	aria-label="Your goals"
+	data-goal-picker
+	data-autosave={autosave || undefined}
+>
+	{
+		goals.map((goal) => (
+			<button
+				type="button"
+				class="group relative flex flex-col items-center gap-3 rounded-ui border border-ink/10 bg-white px-3 py-5 text-center text-sm font-semibold transition-colors aria-pressed:border-accent aria-pressed:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:aria-pressed:border-accent-text dark:aria-pressed:bg-tint"
+				aria-pressed="false"
+				data-goal={goal.id}
+			>
+				<!-- tick shown when selected -->
+				<span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-accent text-white group-aria-pressed:grid dark:bg-accent-text">
+					<svg class="size-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+						<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0" />
+					</svg>
+				</span>
+				<span class="grid size-11 place-items-center rounded-ui bg-tint text-accent-text group-aria-pressed:bg-accent group-aria-pressed:text-white dark:border dark:border-white/10 dark:bg-black/30 dark:text-white/90 dark:group-aria-pressed:border-transparent dark:group-aria-pressed:bg-accent-text">
+					<svg class="size-5" viewBox={goalIcons[goal.id].viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+						{goalIcons[goal.id].paths.map((d) => (
+							<path d={d} />
+						))}
+					</svg>
+				</span>
+				{goal.label}
+			</button>
+		))
+	}
+</div>
+
+<script>
+	import { readPicks, savePicks } from '../scripts/journey';
+
+	for (const picker of document.querySelectorAll<HTMLElement>('[data-goal-picker]')) {
+		const buttons = [...picker.querySelectorAll<HTMLButtonElement>('[data-goal]')];
+		const autosave = picker.hasAttribute('data-autosave');
+		const ticked = () => buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.goal!);
+		const show = (picks: string[]) => {
+			for (const b of buttons) b.setAttribute('aria-pressed', String(picks.includes(b.dataset.goal!)));
+		};
+
+		let picks = readPicks();
+		// Arriving from a home page card (?goal=home): add that goal, then drop the ?goal=
+		// so a refresh doesn't re-apply it.
+		const linked = autosave ? new URLSearchParams(location.search).get('goal') : null;
+		if (linked && buttons.some((b) => b.dataset.goal === linked)) {
+			picks = linked === 'unsure' ? ['unsure'] : [...picks.filter((g) => g !== 'unsure' && g !== linked), linked];
+			savePicks(picks);
+			history.replaceState(null, '', location.pathname);
+		}
+		show(picks);
+
+		// Let the owner (e.g. the panel) reset the cards: to `detail` if given, else to what's saved.
+		picker.addEventListener('goal-picker:reset', (event) => show((event as CustomEvent<string[]>).detail ?? readPicks()));
+
+		for (const button of buttons) {
+			button.addEventListener('click', () => {
+				const turningOn = button.getAttribute('aria-pressed') !== 'true';
+				button.setAttribute('aria-pressed', String(turningOn));
+				// "Not sure yet" is either/or with the real goals.
+				if (turningOn) {
+					const isUnsure = button.dataset.goal === 'unsure';
+					for (const other of buttons) {
+						if (other !== button && (isUnsure || other.dataset.goal === 'unsure')) other.setAttribute('aria-pressed', 'false');
+					}
+				}
+				if (autosave) savePicks(ticked());
+			});
+		}
+	}
+</script>

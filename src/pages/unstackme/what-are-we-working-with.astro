@@ -1,33 +1,15 @@
 ---
 /**
- * /unstackme/what-are-we-working-with — mock-up of the content from the
- * wireframe: intro copy, CSV upload, and part 1 of the income form.
- * Nothing here is saved or sent anywhere; the file picker only reads the name.
+ * /unstackme/what-are-we-working-with — intro copy, CSV upload, and the guided
+ * webform (BudgetForm) that works out money in vs money out and downloads it as a CSV.
+ * Nothing here is saved or sent anywhere; an uploaded CSV just fills the form back in.
  */
 import TopicPage from '../../components/TopicPage.astro';
 import Callout from '../../components/Callout.astro';
+import BudgetForm from '../../components/BudgetForm.astro';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-
-// Solid accent button (main action) and an outlined one (secondary, e.g. Back).
-const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`;
-const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-ui border border-accent px-5 py-2 text-sm font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-40 dark:border-accent-text dark:text-accent-text ${focusRing}`;
-
-const field =
-	'h-10 w-full rounded-ui border border-ink/60 bg-white px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:border-line dark:bg-layer-1';
-
-const intervals = [
-	{ value: 'monthly', label: 'Monthly' },
-	{ value: 'annually', label: 'Annually', checked: true },
-	{ value: 'weekly', label: 'Weekly' },
-	{ value: 'fortnightly', label: 'Fortnightly' },
-];
-
-const incomeFields = [
-	{ id: 'gross-salary', label: 'Gross Salary' },
-	{ id: 'self-employed', label: 'Business / Working for self (Post tax)' },
-	{ id: 'side-hustles', label: 'Side hustles (Post tax)' },
-];
+const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white dark:bg-accent-text ${focusRing}`;
 ---
 
 <TopicPage title="What are we working with?" slug="what-are-we-working-with">
@@ -42,7 +24,7 @@ const incomeFields = [
 		</p>
 	</div>
 
-	<!-- Upload CSV: reads the chosen file's name only -->
+	<!-- Upload CSV: fills the form below back in from a downloaded file (handled in BudgetForm) -->
 	<div class="my-7 flex flex-col items-center gap-2">
 		<label class={`${button} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
 			Upload CSV
@@ -53,7 +35,7 @@ const incomeFields = [
 			</svg>
 			<input type="file" accept=".csv,text/csv" class="sr-only" data-csv-input />
 		</label>
-		<p class="text-xs text-ink/70" aria-live="polite" data-csv-name></p>
+		<p class="text-center text-xs text-ink/70" aria-live="polite" data-csv-name></p>
 	</div>
 
 	<div class="space-y-5">
@@ -61,80 +43,16 @@ const incomeFields = [
 			This CSV can be uploaded to see a visual representation of your current finances. It will also significantly
 			enhance your future steps in Unstack Me.
 		</p>
-		</div>
+	</div>
 
 	<div class="mt-5">
 		<Callout>Remember – whatever the numbers say, this is just your starting point.</Callout>
 	</div>
 
-	<!-- Guided webform, part 1 -->
-	<form class="relative my-8 flex overflow-hidden rounded-ui border border-ink/10 bg-white dark:border-line dark:bg-layer-2" data-income-form>
-		<div class="flex flex-1 flex-col gap-4 p-6 text-sm">
-			<h2 class="text-lg font-semibold text-accent-text">Income (Part 1)</h2>
-
-			<fieldset>
-				<legend class="mb-2 font-semibold">Pay intervals</legend>
-				<div class="grid max-w-xs grid-cols-2 gap-x-6 gap-y-2">
-					{
-						intervals.map((interval) => (
-							<label class="flex items-center gap-2">
-								<input type="radio" name="pay-interval" value={interval.value} checked={interval.checked} class="size-4 accent-accent" />
-								{interval.label}
-							</label>
-						))
-					}
-				</div>
-			</fieldset>
-
-			{
-				incomeFields.map((input) => (
-					<div class="max-w-xs">
-						<label for={input.id} class="mb-1.5 block font-semibold">
-							{input.label}
-						</label>
-						<div class="relative">
-							<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-ink/60">£</span>
-							<input id={input.id} name={input.id} type="number" inputmode="decimal" min="0" step="0.01" class={`${field} pl-7`} />
-						</div>
-					</div>
-				))
-			}
-
-			<div class="mt-2 flex justify-between gap-3">
-				<button type="button" class={buttonOutline} disabled>Back</button>
-				<!-- Desktop: sits over the bottom-right of the pattern panel -->
-				<button type="button" class={`${button} lg:absolute lg:bottom-6 lg:right-6 lg:z-10`}>Next</button>
-			</div>
-		</div>
-
-		<!-- Decorative pattern panel (desktop only), filling the right half of the card -->
-		<div class="hidden w-1/2 shrink-0 text-ink/15 lg:block dark:text-on-sidebar/10" aria-hidden="true">
-			<svg class="size-full" preserveAspectRatio="xMidYMid slice">
-				<defs>
-					<!-- Domes sitting on each row, with upside-down domes hanging between them -->
-					<pattern id="arc-pattern" width="96" height="96" patternUnits="userSpaceOnUse">
-						<g fill="none" stroke="currentColor" stroke-width="22">
-							<path d="M15 96a33 33 0 0 1 66 0" />
-							<path d="M-33 0a33 33 0 0 0 66 0" />
-							<path d="M63 0a33 33 0 0 0 66 0" />
-						</g>
-					</pattern>
-				</defs>
-				<rect width="100%" height="100%" fill="url(#arc-pattern)" />
-			</svg>
-		</div>
-	</form>
+	<!-- Guided webform: steps, summary and CSV download -->
+	<BudgetForm />
 
 	<Callout tone="info">
 		<strong>Your data stays with you.</strong> We will NOT save any of your data. This means that the CSV will need to be reuploaded every time you visit this site.
 	</Callout>
 </TopicPage>
-
-<script>
-	// Show the chosen file's name next to the Upload CSV button (nothing is uploaded or stored).
-	const input = document.querySelector<HTMLInputElement>('[data-csv-input]');
-	const name = document.querySelector<HTMLElement>('[data-csv-name]');
-	input?.addEventListener('change', () => {
-		if (name) name.textContent = input.files?.[0] ? `Selected: ${input.files[0].name}` : '';
-	});
-</script>

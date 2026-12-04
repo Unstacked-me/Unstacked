@@ -1,14 +1,15 @@
 ---
 /**
  * /unstackme/what-are-your-goals — pick one or more goals.
- * Each card is a toggle ("Not sure yet" can't be combined with the others); the selection is saved in this browser
- * (localStorage "unstackme-goals") so later steps can prioritise around it.
- * "Unstack me" confirms the picks (localStorage "unstackme-plan"): pages tied to
- * goals that weren't picked then drop out of the journey (see `goals` in data/unstackMe.ts).
+ * The ticked cards are saved as you go (localStorage "unstackme-goals").
+ * "Unstack me" confirms them (localStorage "unstackme-plan"): pages tied to goals that
+ * weren't picked then drop out of the journey (see `goals` in data/unstackMe.ts).
+ * Later pages can change the goals from the Change goals panel (GoalsPanel).
  */
 import TopicPage from '../../components/TopicPage.astro';
 import Callout from '../../components/Callout.astro';
-import { goals, goalIcons } from '../../data/goals';
+import GoalPicker from '../../components/GoalPicker.astro';
+import { brandButton } from '../../data/styles';
 ---
 
 <TopicPage title="What are your goals?" slug="what-are-your-goals" hideNext>
@@ -18,45 +19,13 @@ import { goals, goalIcons } from '../../data/goals';
 		way, what is it you’re actually here for?
 	</p>
 
-	<!-- Goal picker: select as many as apply -->
-	<div class="my-8 grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Your goals" data-goal-picker>
-		{
-			goals.map((goal) => (
-				<button
-					type="button"
-					class="group relative flex flex-col items-center gap-3 rounded-ui border border-ink/10 bg-white px-3 py-5 text-center text-sm font-semibold transition-colors aria-pressed:border-accent aria-pressed:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:aria-pressed:border-accent-text dark:aria-pressed:bg-tint"
-					aria-pressed="false"
-					data-goal={goal.id}
-				>
-					<!-- tick shown when selected -->
-					<span class="absolute top-2 right-2 hidden size-5 place-items-center rounded-full bg-accent text-white group-aria-pressed:grid dark:bg-accent-text">
-						<svg class="size-3" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-							<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0" />
-						</svg>
-					</span>
-					<span class="grid size-11 place-items-center rounded-ui bg-tint text-accent-text group-aria-pressed:bg-accent group-aria-pressed:text-white dark:border dark:border-white/10 dark:bg-black/30 dark:text-white/90 dark:group-aria-pressed:border-transparent dark:group-aria-pressed:bg-accent-text">
-						<svg class="size-5" viewBox={goalIcons[goal.id].viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true">
-							{goalIcons[goal.id].paths.map((d) => (
-								<path d={d} />
-							))}
-						</svg>
-					</span>
-					{goal.label}
-				</button>
-			))
-		}
-	</div>
+	<GoalPicker autosave class="my-8" />
 
 	<Callout tone="info">Note – You can select multiple goals, and they will be prioritised accordingly.</Callout>
 
-	<!-- Confirm the goals and carry on (styled like the navbar's "How to use") -->
+	<!-- Confirm the goals and carry on -->
 	<div class="mt-8 flex justify-center">
-		<button
-			type="button"
-			class="relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-ui px-6 text-sm font-semibold text-white shadow-sm [--gradient-end:var(--brand)] [--gradient-start:var(--brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-			data-spin-on-hover
-			data-build-plan
-		>
+		<button type="button" class={brandButton} data-spin-on-hover data-build-plan>
 			<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
 			Unstack me
 			<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -67,59 +36,13 @@ import { goals, goalIcons } from '../../data/goals';
 </TopicPage>
 
 <script>
-	const KEY = 'unstackme-goals';
-	const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-goal]')];
+	import { confirmPicks, journeyData, nextInJourney, readPicks } from '../../scripts/journey';
 
-	let saved: string[] = [];
-	try {
-		saved = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-	} catch {}
-
-	// Arriving from a home page card (?goal=home): add that goal to the picks ("Not sure yet"
-	// stays either/or with the rest), then drop the ?goal= so a refresh doesn't re-apply it.
-	const linked = new URLSearchParams(location.search).get('goal');
-	if (linked && buttons.some((b) => b.dataset.goal === linked)) {
-		saved = linked === 'unsure' ? ['unsure'] : [...saved.filter((g) => g !== 'unsure' && g !== linked), linked];
-		try {
-			localStorage.setItem(KEY, JSON.stringify(saved));
-		} catch {}
-		history.replaceState(null, '', location.pathname);
-	}
-	for (const button of buttons) {
-		button.setAttribute('aria-pressed', String(saved.includes(button.dataset.goal!)));
-		button.addEventListener('click', () => {
-			const turningOn = button.getAttribute('aria-pressed') !== 'true';
-			button.setAttribute('aria-pressed', String(turningOn));
-			// "Not sure yet" is either/or with the real goals.
-			if (turningOn) {
-				const isUnsure = button.dataset.goal === 'unsure';
-				for (const other of buttons) {
-					if (other !== button && (isUnsure || other.dataset.goal === 'unsure')) other.setAttribute('aria-pressed', 'false');
-				}
-			}
-			const selected = buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.goal);
-			try {
-				localStorage.setItem(KEY, JSON.stringify(selected));
-			} catch {
-				// Storage unavailable: selection still works for this visit.
-			}
-		});
-	}
-
-	// "Unstack me": save the picks as the plan ("Not sure yet" counts as no goals, so only
-	// the core pages stay), then go to the first page of the journey after this one.
+	// "Unstack me": the ticked cards become the plan, then on to the next page of the journey.
 	document.querySelector('[data-build-plan]')?.addEventListener('click', () => {
-		const plan = buttons
-			.filter((b) => b.getAttribute('aria-pressed') === 'true' && b.dataset.goal !== 'unsure')
-			.map((b) => b.dataset.goal!);
-		try {
-			localStorage.setItem('unstackme-plan', JSON.stringify(plan));
-		} catch {}
-
-		const article = document.querySelector<HTMLElement>('[data-journey]');
-		const pages: { slug: string; goals?: string[] }[] = JSON.parse(article?.dataset.journey ?? '[]');
-		const here = pages.findIndex((p) => p.slug === article?.dataset.slug);
-		const next = pages.slice(here + 1).find((p) => !p.goals || p.goals.some((g) => plan.includes(g)));
+		const plan = confirmPicks(readPicks());
+		const { pages, slug } = journeyData();
+		const next = nextInJourney(pages, slug, plan);
 		if (next) window.location.href = `/unstackme/${next.slug}`;
 	});
 </script>

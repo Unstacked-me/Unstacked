@@ -1,0 +1,408 @@
+---
+/**
+ * Multi-step "What are we working with?" webform: one step per section in
+ * data/budget.ts, then a summary with a CSV download. All steps are laid over each
+ * other, so the form keeps the height of its longest step as you move through it.
+ *
+ * Everything stays in the page: nothing is saved or sent anywhere. An "Upload CSV"
+ * control elsewhere on the page ([data-csv-input], with [data-csv-name] for messages)
+ * fills the form back in from a file this form downloaded.
+ */
+import { budgetSections, frequencies } from '../data/budget';
+import { brandButton } from '../data/styles';
+
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-accent-text ${focusRing}`;
+const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-ui border border-accent px-5 py-2 text-sm font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-40 dark:border-accent-text dark:text-accent-text ${focusRing}`;
+const field =
+	'h-10 rounded-ui border border-ink/60 bg-white px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-invalid:border-red-600 dark:border-line dark:bg-layer-1 dark:aria-invalid:border-red-400';
+
+// Steps share one grid cell; only the active one is visible (the rest are also `inert`).
+const step = 'col-start-1 row-start-1 invisible data-active:visible';
+
+const outgoing = budgetSections.filter((section) => section.kind === 'out');
+const totalSteps = budgetSections.length + 1; // + summary
+
+// For the script: each frequency's times-per-year, and labels for the CSV.
+const frequencyData = JSON.stringify(frequencies);
+const sectionData = JSON.stringify(
+	budgetSections.map(({ id, title, kind, items }) => ({ id, title, kind, items: items.map(({ id, label }) => ({ id, label })) })),
+);
+---
+
+<form
+	class="my-8 rounded-ui border border-ink/10 bg-white dark:border-line dark:bg-layer-2"
+	novalidate
+	data-budget-form
+	data-frequencies={frequencyData}
+	data-sections={sectionData}
+>
+	<div class="flex flex-col p-5 text-sm sm:p-6">
+		<!-- Progress through the form -->
+		<div class="mb-5">
+			<p class="text-xs font-semibold tracking-wide text-ink/55 uppercase" aria-live="polite" data-budget-progress>
+				Step 1 of {totalSteps}
+			</p>
+			<div class="mt-2 flex gap-1" aria-hidden="true">
+				{
+					Array.from({ length: totalSteps }, (_, i) => (
+						<span
+							class="h-1 flex-1 rounded-full bg-ink/10 transition-colors data-done:bg-accent dark:bg-white/10 dark:data-done:bg-accent-text"
+							data-done={i === 0 || undefined}
+							data-progress-segment
+						/>
+					))
+				}
+			</div>
+		</div>
+
+		<!-- Every step sits in the same grid cell, so the form is always as tall as its longest step -->
+		<div class="grid">
+		{
+			budgetSections.map((section, i) => (
+				<section class={step} inert={i > 0} data-active={i === 0 || undefined} aria-labelledby={`bf-${section.id}-title`} data-budget-step data-section={section.id}>
+					<h2 id={`bf-${section.id}-title`} tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">
+						{section.title}
+					</h2>
+					<p class="mt-1 text-ink/70">{section.intro}</p>
+
+					<!-- Two columns from tablet up; each item's label / hint / inputs share rows, so the boxes line up -->
+					<div class="mt-5 grid gap-x-5 gap-y-4 sm:grid-cols-2">
+						{section.items.map((item) => (
+							<div class="row-span-3 grid grid-rows-subgrid gap-y-0">
+								<label for={`bf-${item.id}`} class="block font-semibold">
+									{item.label}
+								</label>
+								{item.hint ? (
+									<p id={`bf-${item.id}-hint`} class="text-xs text-ink/60">
+										{item.hint}
+									</p>
+								) : (
+									// Empty placeholder keeps the hint row in two columns; not needed in one.
+									<span class="max-sm:hidden" aria-hidden="true" />
+								)}
+								<div class="mt-1.5 flex gap-2">
+									<div class="relative min-w-0 flex-1">
+										<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-ink/60">£</span>
+										<input
+											id={`bf-${item.id}`}
+											type="text"
+											inputmode="decimal"
+											autocomplete="off"
+											placeholder="0"
+											class={`${field} w-full pl-7`}
+											aria-describedby={item.hint ? `bf-${item.id}-hint` : undefined}
+											data-amount={item.id}
+										/>
+									</div>
+									<select class={`${field} w-32 shrink-0 pr-2`} aria-label={`How often: ${item.label}`} data-frequency={item.id}>
+										{frequencies.map((frequency) => (
+											<option value={frequency.id} selected={frequency.id === (item.frequency ?? 'monthly')}>
+												{frequency.label}
+											</option>
+										))}
+									</select>
+								</div>
+							</div>
+						))}
+					</div>
+
+					<p class="mt-5 w-fit rounded-ui bg-tint px-3 py-2 dark:bg-white/[0.06]">
+						{section.kind === 'in' ? 'Money in' : 'This section'}: <strong data-section-total={section.id}>£0</strong> a month
+					</p>
+				</section>
+			))
+		}
+
+		<!-- Summary -->
+		<section class={step} inert aria-labelledby="bf-summary-title" data-budget-step data-summary>
+			<h2 id="bf-summary-title" tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">
+				Your month at a glance
+			</h2>
+			<p class="mt-1 text-ink/70">Everything converted to a monthly figure.</p>
+
+			<dl class="mt-5 grid grid-cols-3 gap-2">
+				{
+					[
+						{ key: 'in', label: 'Money in' },
+						{ key: 'out', label: 'Money out' },
+						{ key: 'left', label: 'Left over' },
+					].map((tile) => (
+						<div class="rounded-ui border border-ink/10 px-2.5 py-3 text-center dark:border-line">
+							<dt class="text-xs text-ink/60">{tile.label}</dt>
+							<dd class="mt-1 text-base font-semibold sm:text-lg" data-summary-value={tile.key}>
+								£0
+							</dd>
+						</div>
+					))
+				}
+			</dl>
+
+			<p class="mt-4 rounded-ui px-4 py-3 font-medium" data-summary-message></p>
+
+			<h3 class="mt-6 font-semibold">Where your money goes</h3>
+			<ul class="mt-3 flex flex-col gap-3">
+				{
+					outgoing.map((section) => (
+						<li data-breakdown={section.id}>
+							<div class="flex justify-between gap-3">
+								<span>{section.title}</span>
+								<span class="font-semibold" data-breakdown-value>
+									£0
+								</span>
+							</div>
+							<div class="mt-1 h-2 overflow-hidden rounded-full bg-ink/10 dark:bg-white/10">
+								<div class="h-full rounded-full bg-accent transition-[width] duration-500 dark:bg-accent-text" style="width: 0%" data-breakdown-bar />
+							</div>
+						</li>
+					))
+				}
+			</ul>
+
+			<div class="mt-7 flex flex-col items-center gap-2">
+				<button type="button" class={brandButton} data-spin-on-hover data-budget-download>
+					<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
+					Download CSV
+					<!-- bi-download -->
+					<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+						<path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5" />
+						<path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708z" />
+					</svg>
+				</button>
+				<p class="text-center text-xs text-ink/60">Keep it somewhere safe – upload it next time to pick up where you left off.</p>
+			</div>
+		</section>
+		</div>
+
+		<div class="mt-6 flex justify-between gap-3 border-t border-ink/10 pt-5 dark:border-line">
+			<button type="button" class={buttonOutline} disabled data-budget-back>Back</button>
+			<button type="submit" class={button} data-budget-next>Next</button>
+		</div>
+	</div>
+</form>
+
+<script>
+	type Frequency = { id: string; label: string; perYear: number };
+	type Section = { id: string; title: string; kind: 'in' | 'out'; items: { id: string; label: string }[] };
+
+	const form = document.querySelector<HTMLFormElement>('[data-budget-form]');
+
+	if (form) {
+		const frequencies: Frequency[] = JSON.parse(form.dataset.frequencies!);
+		const sections: Section[] = JSON.parse(form.dataset.sections!);
+		const steps = [...form.querySelectorAll<HTMLElement>('[data-budget-step]')];
+		const segments = [...form.querySelectorAll<HTMLElement>('[data-progress-segment]')];
+		const progress = form.querySelector<HTMLElement>('[data-budget-progress]')!;
+		const back = form.querySelector<HTMLButtonElement>('[data-budget-back]')!;
+		const next = form.querySelector<HTMLButtonElement>('[data-budget-next]')!;
+
+		const amountInput = (id: string) => form.querySelector<HTMLInputElement>(`[data-amount="${id}"]`)!;
+		const frequencySelect = (id: string) => form.querySelector<HTMLSelectElement>(`[data-frequency="${id}"]`)!;
+		const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+
+		// ---- Reading the figures ----
+
+		/** The amount typed for an item (blank = 0). Marks the box if it isn't a number. */
+		const amountOf = (id: string) => {
+			const input = amountInput(id);
+			const text = input.value.replace(/[£,\s]/g, '');
+			const value = text === '' ? 0 : Number(text);
+			const valid = Number.isFinite(value) && value >= 0;
+			if (valid) input.removeAttribute('aria-invalid');
+			else input.setAttribute('aria-invalid', 'true');
+			return valid ? value : 0;
+		};
+		const frequencyOf = (id: string) => frequencies.find((f) => f.id === frequencySelect(id).value) ?? frequencies[3];
+		const monthlyOf = (id: string) => (amountOf(id) * frequencyOf(id).perYear) / 12;
+		const sectionMonthly = (section: Section) => section.items.reduce((sum, item) => sum + monthlyOf(item.id), 0);
+
+		// ---- Totals and summary ----
+
+		const update = () => {
+			let moneyIn = 0;
+			let moneyOut = 0;
+			const outBySection = new Map<string, number>();
+			for (const section of sections) {
+				const total = sectionMonthly(section);
+				const label = form.querySelector(`[data-section-total="${section.id}"]`);
+				if (label) label.textContent = pounds.format(total);
+				if (section.kind === 'in') moneyIn += total;
+				else {
+					moneyOut += total;
+					outBySection.set(section.id, total);
+				}
+			}
+			const left = moneyIn - moneyOut;
+
+			const show = (key: string, value: number) => {
+				const el = form.querySelector(`[data-summary-value="${key}"]`);
+				if (el) el.textContent = pounds.format(value);
+			};
+			show('in', moneyIn);
+			show('out', moneyOut);
+			show('left', left);
+
+			const message = form.querySelector<HTMLElement>('[data-summary-message]')!;
+			const tone = (good: boolean | null) => {
+				message.className = `mt-4 rounded-ui px-4 py-3 font-medium ${
+					good === null
+						? 'bg-tint dark:bg-white/[0.06]'
+						: good
+							? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-200'
+							: 'bg-red-50 text-red-900 dark:bg-red-400/10 dark:text-red-200'
+				}`;
+			};
+			if (moneyIn === 0 && moneyOut === 0) {
+				tone(null);
+				message.textContent = 'Fill in the steps to see your month here.';
+			} else if (left >= 0) {
+				tone(true);
+				message.textContent = `You have ${pounds.format(left)} left over each month. That's what we'll put to work in the next steps.`;
+			} else {
+				tone(false);
+				message.textContent = `You're spending ${pounds.format(-left)} more than comes in each month. Don't panic – that's exactly what the next steps help with.`;
+			}
+
+			// Bars are a share of money out (or money in, if that's bigger) so they compare fairly.
+			const scale = Math.max(moneyIn, moneyOut) || 1;
+			for (const [id, total] of outBySection) {
+				const row = form.querySelector(`[data-breakdown="${id}"]`);
+				const value = row?.querySelector('[data-breakdown-value]');
+				const bar = row?.querySelector<HTMLElement>('[data-breakdown-bar]');
+				if (value) value.textContent = pounds.format(total);
+				if (bar) bar.style.width = `${(total / scale) * 100}%`;
+			}
+		};
+
+		form.addEventListener('input', update);
+		form.addEventListener('change', update);
+
+		// ---- Moving between steps ----
+
+		let current = 0;
+		const goTo = (index: number, focus = true) => {
+			current = Math.max(0, Math.min(steps.length - 1, index));
+			steps.forEach((step, i) => {
+				step.toggleAttribute('data-active', i === current);
+				step.inert = i !== current;
+			});
+			segments.forEach((segment, i) => segment.toggleAttribute('data-done', i <= current));
+			progress.textContent = `Step ${current + 1} of ${steps.length}`;
+
+			const onSummary = current === steps.length - 1;
+			back.disabled = current === 0;
+			next.hidden = onSummary;
+			next.textContent = current === steps.length - 2 ? 'See summary' : 'Next';
+
+			if (focus) {
+				if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				steps[current].querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+			}
+		};
+
+		// Next is the form's submit button, so Enter in a box moves on too.
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			goTo(current + 1);
+		});
+		back.addEventListener('click', () => goTo(current - 1));
+
+		// ---- CSV download ----
+
+		const money = (value: number) => value.toFixed(2);
+		const csvCell = (value: string | number) => {
+			const text = String(value);
+			return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+		};
+
+		form.querySelector('[data-budget-download]')?.addEventListener('click', () => {
+			const rows: (string | number)[][] = [['Section', 'Item', 'Amount (£)', 'Frequency', 'Monthly (£)', 'id']];
+			let moneyIn = 0;
+			let moneyOut = 0;
+			for (const section of sections) {
+				for (const item of section.items) {
+					const monthly = monthlyOf(item.id);
+					if (section.kind === 'in') moneyIn += monthly;
+					else moneyOut += monthly;
+					rows.push([section.title, item.label, money(amountOf(item.id)), frequencyOf(item.id).label, money(monthly), item.id]);
+				}
+			}
+			rows.push([]);
+			rows.push(['Summary', 'Money in per month', '', '', money(moneyIn), 'total-in']);
+			rows.push(['Summary', 'Money out per month', '', '', money(moneyOut), 'total-out']);
+			rows.push(['Summary', 'Left over per month', '', '', money(moneyIn - moneyOut), 'left-over']);
+
+			// Byte-order mark so Excel reads the £ signs correctly.
+			const csv = '﻿' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+			const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `unstacked-budget-${new Date().toISOString().slice(0, 10)}.csv`;
+			link.click();
+			URL.revokeObjectURL(url);
+		});
+
+		// ---- CSV upload: fill the form back in ----
+
+		/** Splits CSV text into rows of cells (handles quoted cells). */
+		const parseCsv = (text: string) => {
+			const rows: string[][] = [];
+			let row: string[] = [];
+			let cell = '';
+			let quoted = false;
+			for (let i = 0; i < text.length; i++) {
+				const ch = text[i];
+				if (quoted) {
+					if (ch === '"' && text[i + 1] === '"') (cell += '"'), i++;
+					else if (ch === '"') quoted = false;
+					else cell += ch;
+				} else if (ch === '"') quoted = true;
+				else if (ch === ',') row.push(cell), (cell = '');
+				else if (ch === '\n' || ch === '\r') {
+					if (ch === '\r' && text[i + 1] === '\n') i++;
+					row.push(cell), rows.push(row), (row = []), (cell = '');
+				} else cell += ch;
+			}
+			if (cell || row.length) row.push(cell), rows.push(row);
+			return rows;
+		};
+
+		const fileInput = document.querySelector<HTMLInputElement>('[data-csv-input]');
+		const fileMessage = document.querySelector<HTMLElement>('[data-csv-name]');
+		fileInput?.addEventListener('change', async () => {
+			const file = fileInput.files?.[0];
+			if (!file) return;
+			const rows = parseCsv((await file.text()).replace(/^﻿/, ''));
+			const header = rows[0]?.map((cell) => cell.trim().toLowerCase()) ?? [];
+			const col = { id: header.indexOf('id'), amount: header.findIndex((h) => h.startsWith('amount')), frequency: header.indexOf('frequency') };
+
+			let filled = 0;
+			if (col.id >= 0 && col.amount >= 0) {
+				for (const row of rows.slice(1)) {
+					const input = form.querySelector<HTMLInputElement>(`[data-amount="${CSS.escape(row[col.id]?.trim() ?? '')}"]`);
+					if (!input) continue;
+					const amount = Number(row[col.amount]);
+					input.value = Number.isFinite(amount) && amount > 0 ? String(amount) : '';
+					const frequency = frequencies.find((f) => f.label === row[col.frequency]?.trim());
+					if (frequency) frequencySelect(input.dataset.amount!).value = frequency.id;
+					filled++;
+				}
+			}
+			fileInput.value = ''; // so choosing the same file again still triggers a change
+
+			if (fileMessage) {
+				fileMessage.textContent = filled
+					? `Loaded your figures from ${file.name}.`
+					: `${file.name} doesn't look like a CSV from this form, so nothing was filled in.`;
+			}
+			if (filled) {
+				update();
+				goTo(steps.length - 1, false);
+				form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			}
+		});
+
+		update();
+		goTo(0, false);
+	}
+</script>
