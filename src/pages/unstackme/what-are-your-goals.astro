@@ -1,7 +1,7 @@
 ---
 /**
  * /unstackme/what-are-your-goals — pick one or more goals.
- * Each card is a toggle; the selection is saved in this browser
+ * Each card is a toggle ("Not sure yet" can't be combined with the others); the selection is saved in this browser
  * (localStorage "unstackme-goals") so later steps can prioritise around it.
  */
 import TopicPage from '../../components/TopicPage.astro';
@@ -17,12 +17,12 @@ import { goals, goalIcons } from '../../data/goals';
 	</p>
 
 	<!-- Goal picker: select as many as apply -->
-	<div class="my-8 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Your goals" data-goal-picker>
+	<div class="my-8 grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Your goals" data-goal-picker>
 		{
 			goals.map((goal) => (
 				<button
 					type="button"
-					class="group relative flex flex-col items-center gap-3 rounded-ui border border-ink/10 bg-white px-3 py-5 text-center text-sm font-semibold transition-colors aria-pressed:border-accent aria-pressed:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2 dark:aria-pressed:border-accent-text dark:aria-pressed:bg-tint"
+					class="group relative flex flex-col items-center gap-3 rounded-ui border border-ink/10 bg-white px-3 py-5 text-center text-sm font-semibold transition-colors aria-pressed:border-accent aria-pressed:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:aria-pressed:border-accent-text dark:aria-pressed:bg-tint"
 					aria-pressed="false"
 					data-goal={goal.id}
 				>
@@ -32,7 +32,7 @@ import { goals, goalIcons } from '../../data/goals';
 							<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0" />
 						</svg>
 					</span>
-					<span class="grid size-11 place-items-center rounded-ui bg-tint text-accent-text group-aria-pressed:bg-accent group-aria-pressed:text-white dark:group-aria-pressed:bg-accent-text">
+					<span class="grid size-11 place-items-center rounded-ui bg-tint text-accent-text group-aria-pressed:bg-accent group-aria-pressed:text-white dark:border dark:border-white/10 dark:bg-black/30 dark:text-white/90 dark:group-aria-pressed:border-transparent dark:group-aria-pressed:bg-accent-text">
 						<svg class="size-5" viewBox={goalIcons[goal.id].viewBox} fill="currentColor" fill-rule="evenodd" aria-hidden="true">
 							{goalIcons[goal.id].paths.map((d) => (
 								<path d={d} />
@@ -59,7 +59,15 @@ import { goals, goalIcons } from '../../data/goals';
 	for (const button of buttons) {
 		button.setAttribute('aria-pressed', String(saved.includes(button.dataset.goal!)));
 		button.addEventListener('click', () => {
-			button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+			const turningOn = button.getAttribute('aria-pressed') !== 'true';
+			button.setAttribute('aria-pressed', String(turningOn));
+			// "Not sure yet" is either/or with the real goals.
+			if (turningOn) {
+				const isUnsure = button.dataset.goal === 'unsure';
+				for (const other of buttons) {
+					if (other !== button && (isUnsure || other.dataset.goal === 'unsure')) other.setAttribute('aria-pressed', 'false');
+				}
+			}
 			const selected = buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.goal);
 			try {
 				localStorage.setItem(KEY, JSON.stringify(selected));

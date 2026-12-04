@@ -21,7 +21,7 @@ const { title, slug } = Astro.props;
 const { step, total, previous, next } = guidePosition(unstackMeSidebar, slug);
 
 const navCard =
-	'flex flex-col gap-0.5 rounded-ui border border-ink/10 bg-white px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2';
+	'flex min-w-0 flex-col gap-0.5 rounded-ui border border-ink/10 bg-white px-3 py-3 focus-visible:outline-2 sm:px-4 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2';
 ---
 
 <Layout title={`${title} · Unstack Me`}>
@@ -50,19 +50,19 @@ const navCard =
 		<!-- Previous / Next guide -->
 		{
 			(previous || next) && (
-				<nav aria-label="Guide pages" class="mt-12 grid gap-3 border-t border-ink/10 pt-8 sm:grid-cols-2 dark:border-line">
+				<nav aria-label="Guide pages" class="mt-12 grid grid-cols-2 gap-3 border-t border-ink/10 pt-8 dark:border-line">
 					{previous ? (
 						<a href={`/unstackme/${previous.slug}`} class={navCard}>
 							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">← Previous</span>
-							<span class="font-semibold">{previous.label}</span>
+							<span class="w-full truncate text-sm font-semibold sm:text-base">{previous.label}</span>
 						</a>
 					) : (
-						<span class="hidden sm:block" />
+						<span />
 					)}
 					{next && (
 						<a href={`/unstackme/${next.slug}`} class={`${navCard} items-end text-right`}>
 							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">Next →</span>
-							<span class="font-semibold text-accent-text">{next.label}</span>
+							<span class="w-full truncate text-sm font-semibold text-accent-text sm:text-base">{next.label}</span>
 						</a>
 					)}
 				</nav>
