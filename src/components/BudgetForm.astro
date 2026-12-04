@@ -4,12 +4,16 @@
  * data/budget.ts, then a summary with a CSV download. All steps are laid over each
  * other, so the form keeps the height of its longest step as you move through it.
  *
- * Everything stays in the page: nothing is saved or sent anywhere. An "Upload CSV"
- * control elsewhere on the page ([data-csv-input], with [data-csv-name] for messages)
- * fills the form back in from a file this form downloaded.
+ * It opens on a start screen with three ways in: import a bank statement
+ * (StatementImport, which fills the form via the `budget:fill` event), fill it in by
+ * hand, or upload a CSV this form downloaded before. A bank statement picked as a
+ * saved file is handed to the importer instead.
+ *
+ * Everything stays in the page: nothing is saved or sent anywhere.
  */
 import { budgetSections, frequencies } from '../data/budget';
 import { brandButton } from '../data/styles';
+import StatementImport from './StatementImport.astro';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-accent-text ${focusRing}`;
@@ -18,7 +22,41 @@ const field =
 	'h-10 rounded-ui border border-ink/60 bg-white px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-invalid:border-red-600 dark:border-line dark:bg-layer-1 dark:aria-invalid:border-red-400';
 
 // Steps share one grid cell; only the active one is visible (the rest are also `inert`).
-const step = 'col-start-1 row-start-1 invisible data-active:visible';
+// The start screen and the steps do the same one level up.
+// (A step only shows while the steps screen is active too, since `visible` would override a hidden parent.)
+const view = 'col-start-1 row-start-1 invisible data-active:visible';
+const step = 'col-start-1 row-start-1 invisible group-data-active/steps:data-active:visible';
+
+// Ways to begin, on the start screen. Icons: Bootstrap Icons (bank2, pencil-square, folder2-open).
+const choiceCard = `group flex w-full cursor-pointer items-center gap-4 rounded-ui border border-ink/10 bg-white p-4 text-left transition-colors hover:border-accent hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-accent-text dark:hover:bg-white/[0.07]`;
+const startChoices = [
+	{
+		id: 'import',
+		title: 'Import a bank statement',
+		badge: 'Quickest',
+		description: 'Upload your bank’s CSV export and we’ll sort every transaction for you.',
+		icon: [
+			'M8.277.084a.5.5 0 0 0-.554 0l-7.5 5A.5.5 0 0 0 .5 6h1.875v7H1.5a.5.5 0 0 0 0 1h13a.5.5 0 1 0 0-1h-.875V6H15.5a.5.5 0 0 0 .277-.916zM12.375 6v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zM8 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2M.5 15a.5.5 0 0 0 0 1h15a.5.5 0 1 0 0-1z',
+		],
+	},
+	{
+		id: 'manual',
+		title: 'Fill it in myself',
+		description: 'Answer a few questions about what comes in and goes out, one section at a time.',
+		icon: [
+			'M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z',
+			'M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z',
+		],
+	},
+	{
+		id: 'saved',
+		title: 'Continue from a saved file',
+		description: 'Upload the CSV you downloaded from Unstacked last time to pick up where you left off.',
+		icon: [
+			'M1 3.5A1.5 1.5 0 0 1 2.5 2h2.764c.958 0 1.76.56 2.311 1.184C7.985 3.648 8.48 4 9 4h4.5A1.5 1.5 0 0 1 15 5.5v.64c.57.265.94.876.856 1.546l-.64 5.124A2.5 2.5 0 0 1 12.733 15H3.266a2.5 2.5 0 0 1-2.481-2.19l-.64-5.124A1.5 1.5 0 0 1 1 6.14zM2 6h12v-.5a.5.5 0 0 0-.5-.5H9c-.964 0-1.71-.629-2.174-1.154C6.374 3.334 5.82 3 5.264 3H2.5a.5.5 0 0 0-.5.5zm-.367 1a.5.5 0 0 0-.496.562l.64 5.124A1.5 1.5 0 0 0 3.266 14h9.468a1.5 1.5 0 0 0 1.489-1.314l.64-5.124A.5.5 0 0 0 14.367 7z',
+		],
+	},
+];
 
 const outgoing = budgetSections.filter((section) => section.kind === 'out');
 const totalSteps = budgetSections.length + 1; // + summary
@@ -37,12 +75,68 @@ const sectionData = JSON.stringify(
 	data-frequencies={frequencyData}
 	data-sections={sectionData}
 >
-	<div class="flex flex-col p-5 text-sm sm:p-6">
+	<!-- The start screen and the steps share one grid cell, so the card keeps the same height -->
+	<div class="grid grid-cols-[minmax(0,1fr)] p-5 text-sm sm:p-6" data-budget-views>
+		<!-- Start: pick how to begin -->
+		<div class={`${view} flex flex-col justify-center`} data-view="start" data-active>
+			<h2 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">How would you like to start?</h2>
+			<p class="mt-1 text-ink/70">Whichever you pick, you can check and change every figure before you download anything.</p>
+
+			<div class="mt-5 flex flex-col gap-3">
+				{
+					startChoices.map((choice) => {
+						const Tag = choice.id === 'saved' ? 'label' : 'button';
+						return (
+							<Tag type={Tag === 'button' ? 'button' : undefined} class={choiceCard} data-start={Tag === 'button' ? choice.id : undefined}>
+								<span class="grid size-11 shrink-0 place-items-center rounded-ui bg-tint text-accent-text dark:border dark:border-white/10 dark:bg-black/30 dark:text-white/90">
+									<svg class="size-5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+										{choice.icon.map((d) => (
+											<path d={d} />
+										))}
+									</svg>
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="flex flex-wrap items-center gap-2 font-semibold">
+										{choice.title}
+										{choice.badge && (
+											<span class="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase dark:bg-accent-text">
+												{choice.badge}
+											</span>
+										)}
+									</span>
+									<span class="mt-0.5 block text-ink/70">{choice.description}</span>
+								</span>
+								<svg class="size-4 shrink-0 text-ink/40 transition-transform group-hover:translate-x-0.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+									<path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708" />
+								</svg>
+								{choice.id === 'saved' && <input type="file" accept=".csv,text/csv" class="sr-only" data-csv-input />}
+							</Tag>
+						);
+					})
+				}
+			</div>
+			<p class="mt-3 text-xs text-ink/70 empty:hidden" aria-live="polite" data-csv-name></p>
+
+			<p class="mt-5 flex gap-2 text-xs text-ink/60">
+				<!-- bi-shield-lock-fill -->
+				<svg class="mt-px size-3.5 shrink-0 text-accent-text" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+					<path fill-rule="evenodd" d="M8 0c-.69 0-1.843.265-2.928.56-1.11.3-2.229.655-2.887.87a1.54 1.54 0 0 0-1.044 1.262c-.596 4.477.787 7.795 2.465 9.99a11.8 11.8 0 0 0 2.517 2.453c.386.273.744.482 1.048.625.28.132.581.24.829.24s.548-.108.829-.24a7 7 0 0 0 1.048-.625 11.8 11.8 0 0 0 2.517-2.453c1.678-2.195 3.061-5.513 2.465-9.99a1.54 1.54 0 0 0-1.044-1.263 63 63 0 0 0-2.887-.87C9.843.266 8.69 0 8 0m0 5a1.5 1.5 0 0 1 .5 2.915l.385 1.99a.5.5 0 0 1-.491.595h-.788a.5.5 0 0 1-.49-.595l.384-1.99A1.5 1.5 0 0 1 8 5" />
+				</svg>
+				Whichever you pick, nothing leaves your device – it’s all worked out here in your browser.
+			</p>
+		</div>
+
+		<!-- The steps -->
+		<div class={`${view} group/steps flex flex-col`} data-view="steps" inert>
 		<!-- Progress through the form -->
 		<div class="mb-5">
-			<p class="text-xs font-semibold tracking-wide text-ink/55 uppercase" aria-live="polite" data-budget-progress>
-				Step 1 of {totalSteps}
-			</p>
+			<div class="flex items-baseline justify-between gap-3">
+				<p class="shrink-0 text-xs font-semibold tracking-wide text-ink/55 uppercase" aria-live="polite" data-budget-progress>
+					Step 1 of {totalSteps}
+				</p>
+				<!-- e.g. "Filled from your statement": sits on this line so the form keeps its height -->
+				<p hidden class="min-w-0 truncate text-xs font-medium text-accent-text" role="status" data-budget-note></p>
+			</div>
 			<div class="mt-2 flex gap-1" aria-hidden="true">
 				{
 					Array.from({ length: totalSteps }, (_, i) => (
@@ -56,8 +150,9 @@ const sectionData = JSON.stringify(
 			</div>
 		</div>
 
+
 		<!-- Every step sits in the same grid cell, so the form is always as tall as its longest step -->
-		<div class="grid">
+		<div class="grid grid-cols-[minmax(0,1fr)]">
 		{
 			budgetSections.map((section, i) => (
 				<section class={step} inert={i > 0} data-active={i === 0 || undefined} aria-labelledby={`bf-${section.id}-title`} data-budget-step data-section={section.id}>
@@ -175,13 +270,27 @@ const sectionData = JSON.stringify(
 		</div>
 
 		<div class="mt-6 flex justify-between gap-3 border-t border-ink/10 pt-5 dark:border-line">
-			<button type="button" class={buttonOutline} disabled data-budget-back>Back</button>
+			<button type="button" class={buttonOutline} data-budget-back>Back</button>
 			<button type="submit" class={button} data-budget-next>Next</button>
 		</div>
+		</div>
+	</div>
+
+	<!-- Import a bank statement (its own height: the list can be long) -->
+	<div hidden class="p-5 text-sm sm:p-6" data-view-import>
+		<button type="button" class={`-ml-1 mb-3 inline-flex items-center gap-1 rounded-ui px-1 text-sm font-semibold text-accent-text hover:underline ${focusRing}`} data-start="back">
+			<svg class="size-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+				<path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0" />
+			</svg>
+			Back
+		</button>
+		<StatementImport />
 	</div>
 </form>
 
 <script>
+	import { parseCsv } from '../scripts/csv';
+
 	type Frequency = { id: string; label: string; perYear: number };
 	type Section = { id: string; title: string; kind: 'in' | 'out'; items: { id: string; label: string }[] };
 
@@ -195,6 +304,36 @@ const sectionData = JSON.stringify(
 		const progress = form.querySelector<HTMLElement>('[data-budget-progress]')!;
 		const back = form.querySelector<HTMLButtonElement>('[data-budget-back]')!;
 		const next = form.querySelector<HTMLButtonElement>('[data-budget-next]')!;
+		const viewsBox = form.querySelector<HTMLElement>('[data-budget-views]')!;
+		const startView = form.querySelector<HTMLElement>('[data-view="start"]')!;
+		const stepsView = form.querySelector<HTMLElement>('[data-view="steps"]')!;
+		const importView = form.querySelector<HTMLElement>('[data-view-import]')!;
+
+		// ---- Which screen: start, the steps, or the statement importer ----
+
+		let mode: 'start' | 'steps' | 'import' = 'start';
+		const show = (view: typeof mode, focus = true) => {
+			mode = view;
+			viewsBox.hidden = view === 'import';
+			importView.hidden = view !== 'import';
+			for (const [el, name] of [
+				[startView, 'start'],
+				[stepsView, 'steps'],
+			] as const) {
+				el.toggleAttribute('data-active', view === name);
+				el.inert = view !== name;
+			}
+			if (focus && view !== 'steps') {
+				if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				(view === 'start' ? startView : importView).querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+			}
+		};
+		form.addEventListener('click', (event) => {
+			const choice = (event.target as HTMLElement).closest<HTMLElement>('[data-start]')?.dataset.start;
+			if (choice === 'import') show('import');
+			else if (choice === 'manual') goTo(0);
+			else if (choice === 'back') show('start');
+		});
 
 		const amountInput = (id: string) => form.querySelector<HTMLInputElement>(`[data-amount="${id}"]`)!;
 		const frequencySelect = (id: string) => form.querySelector<HTMLSelectElement>(`[data-frequency="${id}"]`)!;
@@ -281,6 +420,7 @@ const sectionData = JSON.stringify(
 
 		let current = 0;
 		const goTo = (index: number, focus = true) => {
+			show('steps', false);
 			current = Math.max(0, Math.min(steps.length - 1, index));
 			steps.forEach((step, i) => {
 				step.toggleAttribute('data-active', i === current);
@@ -290,7 +430,6 @@ const sectionData = JSON.stringify(
 			progress.textContent = `Step ${current + 1} of ${steps.length}`;
 
 			const onSummary = current === steps.length - 1;
-			back.disabled = current === 0;
 			next.hidden = onSummary;
 			next.textContent = current === steps.length - 2 ? 'See summary' : 'Next';
 
@@ -303,9 +442,10 @@ const sectionData = JSON.stringify(
 		// Next is the form's submit button, so Enter in a box moves on too.
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
-			goTo(current + 1);
+			if (mode === 'steps') goTo(current + 1);
 		});
-		back.addEventListener('click', () => goTo(current - 1));
+		// Back from the first step returns to the start screen.
+		back.addEventListener('click', () => (current === 0 ? show('start') : goTo(current - 1)));
 
 		// ---- CSV download ----
 
@@ -344,35 +484,12 @@ const sectionData = JSON.stringify(
 
 		// ---- CSV upload: fill the form back in ----
 
-		/** Splits CSV text into rows of cells (handles quoted cells). */
-		const parseCsv = (text: string) => {
-			const rows: string[][] = [];
-			let row: string[] = [];
-			let cell = '';
-			let quoted = false;
-			for (let i = 0; i < text.length; i++) {
-				const ch = text[i];
-				if (quoted) {
-					if (ch === '"' && text[i + 1] === '"') (cell += '"'), i++;
-					else if (ch === '"') quoted = false;
-					else cell += ch;
-				} else if (ch === '"') quoted = true;
-				else if (ch === ',') row.push(cell), (cell = '');
-				else if (ch === '\n' || ch === '\r') {
-					if (ch === '\r' && text[i + 1] === '\n') i++;
-					row.push(cell), rows.push(row), (row = []), (cell = '');
-				} else cell += ch;
-			}
-			if (cell || row.length) row.push(cell), rows.push(row);
-			return rows;
-		};
-
 		const fileInput = document.querySelector<HTMLInputElement>('[data-csv-input]');
 		const fileMessage = document.querySelector<HTMLElement>('[data-csv-name]');
 		fileInput?.addEventListener('change', async () => {
 			const file = fileInput.files?.[0];
 			if (!file) return;
-			const rows = parseCsv((await file.text()).replace(/^﻿/, ''));
+			const rows = parseCsv(await file.text());
 			const header = rows[0]?.map((cell) => cell.trim().toLowerCase()) ?? [];
 			const col = { id: header.indexOf('id'), amount: header.findIndex((h) => h.startsWith('amount')), frequency: header.indexOf('frequency') };
 
@@ -390,11 +507,14 @@ const sectionData = JSON.stringify(
 			}
 			fileInput.value = ''; // so choosing the same file again still triggers a change
 
-			if (fileMessage) {
-				fileMessage.textContent = filled
-					? `Loaded your figures from ${file.name}.`
-					: `${file.name} doesn't look like a CSV from this form, so nothing was filled in.`;
+			if (!filled) {
+				// Not one of ours: probably a bank statement, so hand it to the statement importer.
+				if (fileMessage) fileMessage.textContent = `${file.name} looks like a bank statement, so we've opened it in the importer.`;
+				show('import', false);
+				document.dispatchEvent(new CustomEvent('statement:import', { detail: file }));
+				return;
 			}
+			if (fileMessage) fileMessage.textContent = `Loaded your figures from ${file.name}.`;
 			if (filled) {
 				update();
 				goTo(steps.length - 1, false);
@@ -402,7 +522,29 @@ const sectionData = JSON.stringify(
 			}
 		});
 
+		// ---- Filled in from a bank statement (StatementImport) ----
+
+		form.addEventListener('budget:fill', (event) => {
+			const amounts = (event as CustomEvent<Record<string, number>>).detail;
+			for (const [id, monthly] of Object.entries(amounts)) {
+				const input = form.querySelector<HTMLInputElement>(`[data-amount="${CSS.escape(id)}"]`);
+				if (!input) continue;
+				input.value = monthly > 0 ? monthly.toFixed(2) : '';
+				frequencySelect(id).value = 'monthly';
+			}
+			update();
+			goTo(0, false);
+			form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			const note = form.querySelector<HTMLElement>('[data-budget-note]');
+			if (note) {
+				note.textContent = `✓ ${Object.keys(amounts).length} items filled from your statement – check each step`;
+				note.title = 'Monthly averages from your statement. Check each step and add anything it missed.';
+				note.hidden = false;
+			}
+		});
+
 		update();
 		goTo(0, false);
+		show('start', false);
 	}
 </script>

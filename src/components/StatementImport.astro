@@ -1,0 +1,368 @@
+---
+/**
+ * "Import a bank statement" (shown inside BudgetForm): read a bank's CSV export in the browser, sort every
+ * transaction into the budget form's items, let the visitor fix any, then fill in
+ * the form (BudgetForm listens for the `budget:fill` event) with monthly averages.
+ *
+ * The file is never uploaded: it's read with the File API and forgotten when the
+ * page closes. Sorting rules live in data/statementRules.ts.
+ */
+import { budgetSections } from '../data/budget';
+import { IGNORE } from '../data/statementRules';
+import { brandButton } from '../data/styles';
+
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const buttonOutline = `inline-flex h-10 items-center justify-center gap-1.5 rounded-ui border border-accent px-4 text-sm font-semibold text-accent dark:border-accent-text dark:text-accent-text ${focusRing}`;
+const field =
+	'h-9 rounded-ui border border-ink/30 bg-white px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:border-line dark:bg-layer-1';
+---
+
+<section class="text-sm" data-statement>
+	<div class="flex items-start gap-3">
+		<span class="grid size-10 shrink-0 place-items-center rounded-ui bg-tint text-accent-text dark:bg-black/30 dark:text-white/90">
+			<!-- bi-bank2 -->
+			<svg class="size-5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+				<path d="M8.277.084a.5.5 0 0 0-.554 0l-7.5 5A.5.5 0 0 0 .5 6h1.875v7H1.5a.5.5 0 0 0 0 1h13a.5.5 0 1 0 0-1h-.875V6H15.5a.5.5 0 0 0 .277-.916zM12.375 6v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zM8 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2M.5 15a.5.5 0 0 0 0 1h15a.5.5 0 1 0 0-1z" />
+			</svg>
+		</span>
+		<div class="min-w-0">
+			<h2 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">Import a bank statement</h2>
+			<p class="mt-1 text-ink/70">
+				Export your transactions as a CSV from your banking app or online banking, and we’ll sort every one for you.
+				You can check them all before anything goes into the form. A few months gives a truer picture – if you add more than one account, export the same
+				dates from each.
+			</p>
+		</div>
+	</div>
+
+	<p class="mt-4 flex gap-2 rounded-ui bg-tint px-3 py-2.5 dark:bg-white/[0.06]">
+		<!-- bi-shield-lock -->
+		<svg class="mt-0.5 size-4 shrink-0 text-accent-text" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+			<path d="M5.338 1.59a61 61 0 0 0-2.837.856.48.48 0 0 0-.328.39c-.554 4.157.726 7.19 2.253 9.188a10.7 10.7 0 0 0 2.287 2.233c.346.244.652.42.893.533q.18.085.293.118a1 1 0 0 0 .101.025 1 1 0 0 0 .1-.025q.114-.034.294-.118c.24-.113.547-.29.893-.533a10.7 10.7 0 0 0 2.287-2.233c1.527-1.997 2.807-5.031 2.253-9.188a.48.48 0 0 0-.328-.39c-.651-.213-1.75-.56-2.837-.855C9.552 1.29 8.531 1.067 8 1.067c-.53 0-1.552.223-2.662.524zM5.072.56C6.157.265 7.31 0 8 0s1.843.265 2.928.56c1.11.3 2.229.655 2.887.87a1.54 1.54 0 0 1 1.044 1.262c.596 4.477-.787 7.795-2.465 9.99a11.8 11.8 0 0 1-2.517 2.453 7 7 0 0 1-1.048.625c-.28.132-.581.24-.829.24s-.548-.108-.829-.24a7 7 0 0 1-1.048-.625 11.8 11.8 0 0 1-2.517-2.453C1.928 10.487.545 7.169 1.141 2.692A1.54 1.54 0 0 1 2.185 1.43 63 63 0 0 1 5.072.56" />
+			<path d="M9.5 6.5a1.5 1.5 0 0 1-1 1.415l.385 1.99a.5.5 0 0 1-.491.595h-.788a.5.5 0 0 1-.49-.595l.384-1.99a1.5 1.5 0 1 1 2-1.415" />
+		</svg>
+		<span><strong>Your statement never leaves your device.</strong> It’s read right here in your browser – nothing is uploaded or saved, and it’s gone as soon as you close the page.</span>
+	</p>
+
+	<div class="mt-5 flex flex-wrap items-center gap-3">
+		<label class={`${brandButton} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`} data-spin-on-hover>
+			<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
+			<span data-statement-pick-label>Choose statement</span>
+			<input type="file" accept=".csv,text/csv" multiple class="sr-only" data-statement-input />
+		</label>
+		<button type="button" class={`${buttonOutline} hidden`} data-statement-clear>Clear</button>
+	</div>
+	<p class="mt-2 text-xs text-ink/60" aria-live="polite" data-statement-message>CSV files only. Most UK banks offer one under “Export” or “Download transactions”.</p>
+
+	<!-- Results: shown once a statement is read -->
+	<div hidden data-statement-results>
+		<!-- At a glance -->
+		<dl class="mt-5 grid grid-cols-3 gap-2 text-center">
+			<div class="rounded-ui border border-ink/10 px-2 py-2.5 dark:border-line">
+				<dt class="text-xs text-ink/60">Transactions</dt>
+				<dd class="mt-0.5 text-base font-semibold" data-stat="count">0</dd>
+			</div>
+			<div class="rounded-ui border border-ink/10 px-2 py-2.5 dark:border-line">
+				<dt class="text-xs text-ink/60">Covering</dt>
+				<dd class="mt-0.5 text-base font-semibold" data-stat="period">–</dd>
+			</div>
+			<div class="rounded-ui border border-ink/10 px-2 py-2.5 dark:border-line">
+				<dt class="text-xs text-ink/60">Need sorting</dt>
+				<dd class="mt-0.5 text-base font-semibold" data-stat="unsorted">0</dd>
+			</div>
+		</dl>
+
+		<!-- Per file: fix the columns if we guessed wrong -->
+		<div class="mt-4 flex flex-col gap-2" data-statement-files></div>
+
+		<!-- Filter and search -->
+		<div class="mt-5 flex flex-wrap gap-2">
+			<select class={`${field} flex-1 sm:flex-none`} aria-label="Show" data-statement-filter>
+				<option value="all">All transactions</option>
+				<option value="unsorted">Need sorting</option>
+				<option value="out">Money out</option>
+				<option value="in">Money in</option>
+			</select>
+			<input type="search" class={`${field} min-w-0 flex-[2] px-3`} placeholder="Search…" aria-label="Search transactions" data-statement-search />
+		</div>
+
+		<!-- Transactions -->
+		<div class="mt-3 overflow-hidden rounded-ui border border-ink/10 dark:border-line">
+			<div class="hidden grid-cols-[5.5rem_1fr_6rem_12rem] gap-3 border-b border-ink/10 bg-content px-3 py-2 text-xs font-semibold text-ink/60 sm:grid dark:border-line dark:bg-layer-1">
+				<span>Date</span><span>Description</span><span class="text-right">Amount</span><span>Goes under</span>
+			</div>
+			<ul class="max-h-[28rem] overflow-y-auto" data-statement-list></ul>
+			<p hidden class="px-3 py-6 text-center text-ink/60" data-statement-empty>Nothing matches.</p>
+		</div>
+		<p class="mt-2 text-xs text-ink/60">Changing where one goes moves every transaction from the same place with it.</p>
+
+		<!-- Fill in the form -->
+		<div class="mt-5 flex flex-col items-start gap-2 border-t border-ink/10 pt-5 dark:border-line">
+			<button type="button" class={brandButton} data-spin-on-hover data-statement-use>
+				<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
+				Fill in the form with these
+			</button>
+			<p class="text-xs text-ink/60">
+				We’ll turn them into monthly averages. Yearly costs like holidays or the MOT may not show up in a few months of
+				statements, so check the Sinking funds step.
+			</p>
+		</div>
+	</div>
+
+	<!-- One row of the list, and the "Goes under" options; cloned by the script -->
+	<template data-statement-row>
+		<li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 border-b border-ink/10 px-3 py-2.5 last:border-b-0 sm:grid-cols-[5.5rem_1fr_6rem_12rem] dark:border-line">
+			<span class="order-3 col-span-2 text-xs text-ink/60 sm:order-none sm:col-span-1 sm:text-sm sm:text-ink" data-cell="date"></span>
+			<span class="order-1 min-w-0 truncate font-medium sm:order-none" data-cell="description"></span>
+			<span class="order-2 text-right font-semibold tabular-nums sm:order-none" data-cell="amount"></span>
+			<select class={`${field} order-4 col-span-2 w-full min-w-0 sm:col-span-1 data-unsorted:border-amber-500 dark:data-unsorted:border-amber-400 sm:order-none`} data-cell="category">
+				<option value="">Choose…</option>
+				{
+					budgetSections.map((section) => (
+						<optgroup label={section.title}>
+							{section.items.map((item) => (
+								<option value={item.id}>{item.label}</option>
+							))}
+						</optgroup>
+					))
+				}
+				<optgroup label="Leave out">
+					<option value={IGNORE}>Transfer between my accounts</option>
+				</optgroup>
+			</select>
+		</li>
+	</template>
+</section>
+
+<script>
+	import { parseCsv } from '../scripts/csv';
+	import { categorise, detectColumns, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
+	import { IGNORE } from '../data/statementRules';
+
+	const root = document.querySelector<HTMLElement>('[data-statement]');
+
+	if (root) {
+		const $ = <T extends Element = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+		const input = $<HTMLInputElement>('[data-statement-input]');
+		const message = $('[data-statement-message]');
+		const results = $('[data-statement-results]');
+		const list = $('[data-statement-list]');
+		const empty = $('[data-statement-empty]');
+		const filesBox = $('[data-statement-files]');
+		const filter = $<HTMLSelectElement>('[data-statement-filter]');
+		const search = $<HTMLInputElement>('[data-statement-search]');
+		const clear = $<HTMLButtonElement>('[data-statement-clear]');
+		const pickLabel = $('[data-statement-pick-label]');
+		const rowTemplate = $<HTMLTemplateElement>('[data-statement-row]');
+		const defaultMessage = message.textContent;
+
+		const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+		const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
+		const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+		type LoadedFile = { name: string; rows: string[][]; headerRow: number; columns: Columns; flip: boolean };
+		let files: LoadedFile[] = [];
+		let transactions: Transaction[] = [];
+		/** Where the visitor has said a payee's transactions go (overrides the rules). */
+		const chosen = new Map<string, string>();
+		const categoryOf = (t: Transaction) => chosen.get(t.payee) ?? categorise(t);
+
+		// ---- Reading files ----
+
+		const rebuild = () => {
+			transactions = files.flatMap((file, i) => readTransactions(file.rows, i, file.headerRow, file.columns, file.flip));
+			transactions.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+			renderFiles();
+			render();
+		};
+
+		const load = async (picked: File[]) => {
+			const added: string[] = [];
+			const failed: string[] = [];
+			for (const file of picked) {
+				const rows = parseCsv(await file.text());
+				const { headerRow, columns } = detectColumns(rows);
+				const loaded: LoadedFile = { name: file.name, rows, headerRow, columns, flip: false };
+				const found = readTransactions(rows, files.length, headerRow, columns, false);
+				if (!found.length) {
+					failed.push(file.name);
+					continue;
+				}
+				// Most statements show spending as negative; if nearly everything is positive, it's the other way round.
+				const positive = found.filter((t) => t.amount > 0).length;
+				if (columns.amount >= 0 && positive > found.length * 0.8 && found.length > 5) loaded.flip = true;
+				files.push(loaded);
+				added.push(file.name);
+			}
+			rebuild();
+			const parts = [];
+			if (added.length) parts.push(`Read ${added.join(', ')}.`);
+			if (failed.length) parts.push(`Couldn’t find any transactions in ${failed.join(', ')} – is it a CSV export from your bank?`);
+			message.textContent = parts.join(' ') || defaultMessage;
+		};
+
+		input.addEventListener('change', async () => {
+			await load([...(input.files ?? [])]);
+			input.value = '';
+		});
+		// The page's other "Upload CSV" hands over files that turn out to be bank statements.
+		document.addEventListener('statement:import', async (event) => {
+			await load([(event as CustomEvent<File>).detail]);
+		});
+
+		clear.addEventListener('click', () => {
+			files = [];
+			chosen.clear();
+			message.textContent = defaultMessage;
+			rebuild();
+		});
+
+		// ---- Fixing columns, per file ----
+
+		const columnFields: [keyof Columns, string][] = [
+			['date', 'Date'],
+			['description', 'Description'],
+			['reference', 'Reference'],
+			['amount', 'Amount'],
+			['moneyIn', 'Money in'],
+			['moneyOut', 'Money out'],
+		];
+
+		const renderFiles = () => {
+			filesBox.replaceChildren();
+			files.forEach((file, i) => {
+				const details = document.createElement('details');
+				details.className = 'rounded-ui border border-ink/10 px-3 py-2 dark:border-line';
+				const summary = document.createElement('summary');
+				summary.className = 'cursor-pointer text-xs text-ink/70';
+				summary.textContent = `${file.name} – columns look wrong? Fix them here`;
+				details.append(summary);
+
+				const headers = file.headerRow >= 0 ? file.rows[file.headerRow] : (file.rows[0] ?? []).map((cell, c) => `Column ${c + 1} (e.g. ${cell.slice(0, 18)})`);
+				const grid = document.createElement('div');
+				grid.className = 'mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3';
+				for (const [key, label] of columnFields) {
+					const wrap = document.createElement('label');
+					wrap.className = 'flex flex-col gap-1 text-xs';
+					wrap.textContent = label;
+					const select = document.createElement('select');
+					select.className = 'h-9 rounded-ui border border-ink/30 bg-white px-2 text-sm text-ink dark:border-line dark:bg-layer-1';
+					select.append(new Option('None', '-1'));
+					headers.forEach((header, c) => select.append(new Option(header || `Column ${c + 1}`, String(c))));
+					select.value = String(file.columns[key]);
+					select.addEventListener('change', () => {
+						file.columns[key] = Number(select.value);
+						rebuild();
+					});
+					wrap.append(select);
+					grid.append(wrap);
+				}
+				const flip = document.createElement('label');
+				flip.className = 'col-span-full flex items-center gap-2 text-xs';
+				const box = document.createElement('input');
+				box.type = 'checkbox';
+				box.className = 'size-4 accent-accent';
+				box.checked = file.flip;
+				box.addEventListener('change', () => {
+					file.flip = box.checked;
+					rebuild();
+				});
+				flip.append(box, 'Money in and out are the wrong way round');
+				grid.append(flip);
+				details.append(grid);
+				filesBox.append(details);
+				if (i === files.length - 1 && !transactions.length) details.open = true;
+			});
+		};
+
+		// ---- The list ----
+
+		const render = () => {
+			const has = transactions.length > 0;
+			results.hidden = !has;
+			clear.classList.toggle('hidden', !files.length);
+			pickLabel.textContent = files.length ? 'Add another statement' : 'Choose statement';
+
+			// At a glance
+			const unsorted = transactions.filter((t) => !categoryOf(t)).length;
+			$('[data-stat="count"]').textContent = String(transactions.length);
+			$('[data-stat="unsorted"]').textContent = String(unsorted);
+			const dated = transactions.filter((t) => t.date).map((t) => t.date!.getTime());
+			const months = monthsCovered(transactions);
+			$('[data-stat="period"]').textContent = dated.length
+				? `${monthYear.format(Math.min(...dated))} – ${monthYear.format(Math.max(...dated))}`
+				: `${Math.round(months)} month${Math.round(months) === 1 ? '' : 's'}`;
+
+			// Rows
+			const term = search.value.trim().toLowerCase();
+			const shown = transactions.filter((t) => {
+				if (term && !t.description.toLowerCase().includes(term)) return false;
+				if (filter.value === 'unsorted') return !categoryOf(t);
+				if (filter.value === 'in') return t.amount > 0;
+				if (filter.value === 'out') return t.amount < 0;
+				return true;
+			});
+			const items = shown.map((t) => {
+				const row = rowTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+				row.dataset.payee = t.payee;
+				row.querySelector('[data-cell="date"]')!.textContent = t.date ? shortDate.format(t.date) : t.dateText;
+				const description = row.querySelector<HTMLElement>('[data-cell="description"]')!;
+				description.textContent = t.description;
+				description.title = t.reference && t.reference !== t.description ? `${t.description} – ${t.reference}` : t.description;
+				const amount = row.querySelector<HTMLElement>('[data-cell="amount"]')!;
+				amount.textContent = (t.amount > 0 ? '+' : '') + pounds.format(t.amount);
+				if (t.amount > 0) amount.classList.add('text-emerald-700', 'dark:text-emerald-300');
+				const select = row.querySelector<HTMLSelectElement>('[data-cell="category"]')!;
+				select.value = categoryOf(t);
+				select.toggleAttribute('data-unsorted', !select.value);
+				select.setAttribute('aria-label', `Goes under: ${t.description}`);
+				select.dataset.payee = t.payee;
+				return row;
+			});
+			list.replaceChildren(...items);
+			empty.hidden = !has || items.length > 0;
+		};
+
+		// One change sorts every transaction from the same payee.
+		list.addEventListener('change', (event) => {
+			const select = event.target as HTMLSelectElement;
+			const payee = select.dataset.payee;
+			if (!payee) return;
+			chosen.set(payee, select.value);
+			const others = transactions.filter((t) => t.payee === payee).length - 1;
+			const top = list.scrollTop;
+			render();
+			list.scrollTop = top;
+			message.textContent = others > 0 ? `Moved ${others + 1} transactions from “${payee}”.` : '';
+		});
+		filter.addEventListener('change', render);
+		search.addEventListener('input', render);
+
+		// ---- Fill in the form ----
+
+		$('[data-statement-use]').addEventListener('click', () => {
+			const months = monthsCovered(transactions);
+			const totals: Record<string, number> = {};
+			for (const t of transactions) {
+				const item = categoryOf(t);
+				if (!item || item === IGNORE) continue;
+				totals[item] = (totals[item] ?? 0) + t.amount;
+			}
+			// Money in items count what came in; spending items count what went out (refunds bring them down).
+			const amounts: Record<string, number> = {};
+			const form = document.querySelector<HTMLElement>('[data-budget-form]');
+			const incomeIds = new Set([...(form?.querySelectorAll<HTMLElement>('[data-section="income"] [data-amount]') ?? [])].map((el) => el.dataset.amount!));
+			for (const [item, total] of Object.entries(totals)) {
+				const monthly = (incomeIds.has(item) ? total : -total) / months;
+				amounts[item] = Math.max(0, Math.round(monthly * 100) / 100);
+			}
+			form?.dispatchEvent(new CustomEvent('budget:fill', { detail: amounts }));
+			const unsorted = transactions.filter((t) => !categoryOf(t)).length;
+			message.textContent = `Filled in ${Object.keys(amounts).length} items from ${transactions.length} transactions over ${months.toFixed(1)} months.${
+				unsorted ? ` ${unsorted} still need sorting and weren’t counted.` : ''
+			}`;
+		});
+
+		render();
+	}
+</script>
