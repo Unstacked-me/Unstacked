@@ -21,10 +21,10 @@ const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-u
 const field =
 	'h-10 rounded-ui border border-ink/60 bg-white px-3 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 aria-invalid:border-red-600 dark:border-line dark:bg-layer-1 dark:aria-invalid:border-red-400';
 
-// Steps share one grid cell; only the active one is visible (the rest are also `inert`).
-// The start screen and the steps do the same one level up.
+// Steps share one grid cell; only the active one is visible (the rest are also `inert`),
+// so the steps keep one height. The start screen is its own size: only one screen shows at a time.
 // (A step only shows while the steps screen is active too, since `visible` would override a hidden parent.)
-const view = 'col-start-1 row-start-1 invisible data-active:visible';
+const view = 'col-start-1 row-start-1';
 const step = 'col-start-1 row-start-1 invisible group-data-active/steps:data-active:visible';
 
 // Ways to begin, on the start screen. Icons: Bootstrap Icons (bank2, pencil-square, folder2-open).
@@ -64,7 +64,7 @@ const totalSteps = budgetSections.length + 1; // + summary
 // For the script: each frequency's times-per-year, and labels for the CSV.
 const frequencyData = JSON.stringify(frequencies);
 const sectionData = JSON.stringify(
-	budgetSections.map(({ id, title, kind, items }) => ({ id, title, kind, items: items.map(({ id, label }) => ({ id, label })) })),
+	budgetSections.map(({ id, title, short, kind, items }) => ({ id, title, short, kind, items: items.map(({ id, label }) => ({ id, label })) })),
 );
 ---
 
@@ -75,10 +75,10 @@ const sectionData = JSON.stringify(
 	data-frequencies={frequencyData}
 	data-sections={sectionData}
 >
-	<!-- The start screen and the steps share one grid cell, so the card keeps the same height -->
+	<!-- The start screen or the steps: one shows at a time -->
 	<div class="grid grid-cols-[minmax(0,1fr)] p-5 text-sm sm:p-6" data-budget-views>
 		<!-- Start: pick how to begin -->
-		<div class={`${view} flex flex-col justify-center`} data-view="start" data-active>
+		<div class={`${view} flex flex-col`} data-view="start" data-active>
 			<h2 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">How would you like to start?</h2>
 			<p class="mt-1 text-ink/70">Whichever you pick, you can check and change every figure before you download anything.</p>
 
@@ -127,7 +127,7 @@ const sectionData = JSON.stringify(
 		</div>
 
 		<!-- The steps -->
-		<div class={`${view} group/steps flex flex-col`} data-view="steps" inert>
+		<div class={`${view} group/steps flex flex-col`} data-view="steps" hidden inert>
 		<!-- Progress through the form -->
 		<div class="mb-5">
 			<div class="flex items-baseline justify-between gap-3">
@@ -235,20 +235,17 @@ const sectionData = JSON.stringify(
 
 			<p class="mt-4 rounded-ui px-4 py-3 font-medium" data-summary-message></p>
 
-			<h3 class="mt-6 font-semibold">Where your money goes</h3>
-			<ul class="mt-3 flex flex-col gap-3">
+			<h3 class="mt-6 font-semibold" id="bf-where-title">Where your money goes</h3>
+			<p class="text-xs text-ink/60">Each month, by section. Hover or tap a bar for its share of what comes in.</p>
+			<div class="relative mt-2 h-48">
+				<canvas role="img" aria-labelledby="bf-where-title" data-breakdown-chart></canvas>
+			</div>
+			<!-- The same figures for screen readers -->
+			<ul class="sr-only">
 				{
 					outgoing.map((section) => (
 						<li data-breakdown={section.id}>
-							<div class="flex justify-between gap-3">
-								<span>{section.title}</span>
-								<span class="font-semibold" data-breakdown-value>
-									£0
-								</span>
-							</div>
-							<div class="mt-1 h-2 overflow-hidden rounded-full bg-ink/10 dark:bg-white/10">
-								<div class="h-full rounded-full bg-accent transition-[width] duration-500 dark:bg-accent-text" style="width: 0%" data-breakdown-bar />
-							</div>
+							{section.title}: <span data-breakdown-value>£0</span> a month
 						</li>
 					))
 				}
@@ -290,9 +287,10 @@ const sectionData = JSON.stringify(
 
 <script>
 	import { parseCsv } from '../scripts/csv';
+	import { rankedBars } from '../scripts/charts';
 
 	type Frequency = { id: string; label: string; perYear: number };
-	type Section = { id: string; title: string; kind: 'in' | 'out'; items: { id: string; label: string }[] };
+	type Section = { id: string; title: string; short: string; kind: 'in' | 'out'; items: { id: string; label: string }[] };
 
 	const form = document.querySelector<HTMLFormElement>('[data-budget-form]');
 
@@ -322,6 +320,7 @@ const sectionData = JSON.stringify(
 			] as const) {
 				el.toggleAttribute('data-active', view === name);
 				el.inert = view !== name;
+				el.hidden = view !== name;
 			}
 			if (focus && view !== 'steps') {
 				if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -356,6 +355,9 @@ const sectionData = JSON.stringify(
 		const sectionMonthly = (section: Section) => section.items.reduce((sum, item) => sum + monthlyOf(item.id), 0);
 
 		// ---- Totals and summary ----
+
+		const breakdownCanvas = form.querySelector<HTMLCanvasElement>('[data-breakdown-chart]');
+		const breakdown = breakdownCanvas ? rankedBars(breakdownCanvas) : null;
 
 		const update = () => {
 			let moneyIn = 0;
@@ -402,15 +404,15 @@ const sectionData = JSON.stringify(
 				message.textContent = `You're spending ${pounds.format(-left)} more than comes in each month. Don't panic – that's exactly what the next steps help with.`;
 			}
 
-			// Bars are a share of money out (or money in, if that's bigger) so they compare fairly.
-			const scale = Math.max(moneyIn, moneyOut) || 1;
 			for (const [id, total] of outBySection) {
-				const row = form.querySelector(`[data-breakdown="${id}"]`);
-				const value = row?.querySelector('[data-breakdown-value]');
-				const bar = row?.querySelector<HTMLElement>('[data-breakdown-bar]');
+				const value = form.querySelector(`[data-breakdown="${id}"] [data-breakdown-value]`);
 				if (value) value.textContent = pounds.format(total);
-				if (bar) bar.style.width = `${(total / scale) * 100}%`;
 			}
+			breakdown?.update(
+				sections.filter((s) => s.kind === 'out').map((s) => ({ label: s.short, value: outBySection.get(s.id) ?? 0 })),
+				moneyIn,
+				'money in',
+			);
 		};
 
 		form.addEventListener('input', update);

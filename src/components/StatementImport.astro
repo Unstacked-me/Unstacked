@@ -13,11 +13,13 @@ import { brandButton } from '../data/styles';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const buttonOutline = `inline-flex h-10 items-center justify-center gap-1.5 rounded-ui border border-accent px-4 text-sm font-semibold text-accent dark:border-accent-text dark:text-accent-text ${focusRing}`;
+// Which section each item sits in, for the overview chart.
+const sectionData = JSON.stringify(budgetSections.filter((s) => s.kind === 'out').map(({ short, items }) => ({ title: short, items: items.map((i) => i.id) })));
 const field =
 	'h-9 rounded-ui border border-ink/30 bg-white px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:border-line dark:bg-layer-1';
 ---
 
-<section class="text-sm" data-statement>
+<section class="text-sm" data-statement data-sections={sectionData}>
 	<div class="flex items-start gap-3">
 		<span class="grid size-10 shrink-0 place-items-center rounded-ui bg-tint text-accent-text dark:bg-black/30 dark:text-white/90">
 			<!-- bi-bank2 -->
@@ -72,11 +74,32 @@ const field =
 			</div>
 		</dl>
 
+		<!-- The big picture: month by month, and where the money went -->
+		<div class="mt-5 grid gap-4 sm:grid-cols-2">
+			<figure class="rounded-ui border border-ink/10 p-3 dark:border-line">
+				<figcaption class="font-semibold">Month by month</figcaption>
+				<p class="text-xs text-ink/60">Transfers between your accounts left out.</p>
+				<div class="relative mt-2 h-52">
+					<canvas role="img" data-chart-months></canvas>
+				</div>
+			</figure>
+			<figure class="rounded-ui border border-ink/10 p-3 dark:border-line">
+				<figcaption class="font-semibold">Where it went</figcaption>
+				<p class="text-xs text-ink/60">Average spending a month, by section.</p>
+				<div class="relative mt-2 h-52">
+					<canvas role="img" data-chart-sections></canvas>
+				</div>
+			</figure>
+		</div>
+
+		<h3 class="mt-6 font-semibold">Check the details</h3>
+		<p class="text-xs text-ink/60">Every transaction and where we’ve put it. Sort anything we couldn’t place.</p>
+
 		<!-- Per file: fix the columns if we guessed wrong -->
-		<div class="mt-4 flex flex-col gap-2" data-statement-files></div>
+		<div class="mt-3 flex flex-col gap-2 empty:hidden" data-statement-files></div>
 
 		<!-- Filter and search -->
-		<div class="mt-5 flex flex-wrap gap-2">
+		<div class="mt-3 flex flex-wrap gap-2">
 			<select class={`${field} flex-1 sm:flex-none`} aria-label="Show" data-statement-filter>
 				<option value="all">All transactions</option>
 				<option value="unsorted">Need sorting</option>
@@ -138,6 +161,7 @@ const field =
 	import { parseCsv } from '../scripts/csv';
 	import { categorise, detectColumns, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
 	import { IGNORE } from '../data/statementRules';
+	import { monthColumns, pounds as wholePounds, rankedBars, type RankedBar } from '../scripts/charts';
 
 	const root = document.querySelector<HTMLElement>('[data-statement]');
 
@@ -155,6 +179,11 @@ const field =
 		const pickLabel = $('[data-statement-pick-label]');
 		const rowTemplate = $<HTMLTemplateElement>('[data-statement-row]');
 		const defaultMessage = message.textContent;
+		const sections: { title: string; items: string[] }[] = JSON.parse(root.dataset.sections!);
+		const monthsCanvas = $<HTMLCanvasElement>('[data-chart-months]');
+		const sectionsCanvas = $<HTMLCanvasElement>('[data-chart-sections]');
+		const monthsChart = monthColumns(monthsCanvas);
+		const sectionsChart = rankedBars(sectionsCanvas);
 
 		const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 		const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -275,6 +304,49 @@ const field =
 			});
 		};
 
+		// ---- The big picture ----
+
+		const monthKey = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+		const renderOverview = (months: number) => {
+			const counted = transactions.filter((t) => categoryOf(t) !== IGNORE);
+
+			// Money in and out per calendar month, oldest first.
+			const byMonth = new Map<string, { label: string; moneyIn: number; moneyOut: number }>();
+			for (const t of [...counted].reverse()) {
+				if (!t.date) continue;
+				const key = t.date.toISOString().slice(0, 7);
+				const month = byMonth.get(key) ?? { label: monthKey.format(t.date), moneyIn: 0, moneyOut: 0 };
+				if (t.amount > 0) month.moneyIn += t.amount;
+				else month.moneyOut -= t.amount;
+				byMonth.set(key, month);
+			}
+			const perMonth = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, m]) => m);
+			monthsChart.update(perMonth);
+			monthsCanvas.setAttribute(
+				'aria-label',
+				`Money in and out each month: ${perMonth.map((m) => `${m.label}, ${wholePounds.format(m.moneyIn)} in, ${wholePounds.format(m.moneyOut)} out`).join('; ')}.`,
+			);
+
+			// Average monthly spending per section (refunds bring a section down), plus what's still unsorted.
+			const spent = new Map<string, number>();
+			let unsortedOut = 0;
+			let moneyIn = 0;
+			for (const t of counted) {
+				if (t.amount > 0 && categoryOf(t)) moneyIn += t.amount;
+				const item = categoryOf(t);
+				if (!item) {
+					if (t.amount < 0) unsortedOut -= t.amount;
+					continue;
+				}
+				const section = sections.find((s) => s.items.includes(item));
+				if (section) spent.set(section.title, (spent.get(section.title) ?? 0) - t.amount);
+			}
+			const bars: RankedBar[] = sections.map((s) => ({ label: s.title, value: Math.max(0, (spent.get(s.title) ?? 0) / months) }));
+			if (unsortedOut > 0) bars.push({ label: 'Not sorted yet', value: unsortedOut / months, muted: true });
+			sectionsChart.update(bars, moneyIn / months, 'money in');
+			sectionsCanvas.setAttribute('aria-label', `Average spending a month: ${bars.map((b) => `${b.label} ${wholePounds.format(b.value)}`).join(', ')}.`);
+		};
+
 		// ---- The list ----
 
 		const render = () => {
@@ -292,6 +364,8 @@ const field =
 			$('[data-stat="period"]').textContent = dated.length
 				? `${monthYear.format(Math.min(...dated))} – ${monthYear.format(Math.max(...dated))}`
 				: `${Math.round(months)} month${Math.round(months) === 1 ? '' : 's'}`;
+
+			renderOverview(months);
 
 			// Rows
 			const term = search.value.trim().toLowerCase();

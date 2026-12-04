@@ -30,6 +30,8 @@ export interface BudgetSection {
 	id: string;
 	/** Step heading. */
 	title: string;
+	/** Short name for chart labels. */
+	short: string;
 	/** "in" counts towards money in; "out" towards money going out. */
 	kind: 'in' | 'out';
 	/** One or two sentences under the heading. */
@@ -41,6 +43,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'income',
 		title: 'Money in',
+		short: 'Money in',
 		kind: 'in',
 		intro: 'Everything that lands in your account. Use what you actually receive, after tax.',
 		items: [
@@ -56,6 +59,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'home',
 		title: 'Your home',
+		short: 'Home',
 		kind: 'out',
 		intro: 'The cost of keeping a roof over your head and the lights on.',
 		items: [
@@ -70,6 +74,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'essentials',
 		title: 'Everyday essentials',
+		short: 'Essentials',
 		kind: 'out',
 		intro: 'The things you need week to week.',
 		items: [
@@ -86,6 +91,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'commitments',
 		title: 'Debts and commitments',
+		short: 'Commitments',
 		kind: 'out',
 		intro: 'Regular payments you’ve signed up for. For debts, put what you actually pay each month.',
 		items: [
@@ -99,6 +105,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'lifestyle',
 		title: 'Lifestyle',
+		short: 'Lifestyle',
 		kind: 'out',
 		intro: 'The fun stuff. Be honest – nobody else sees this.',
 		items: [
@@ -111,6 +118,7 @@ export const budgetSections: BudgetSection[] = [
 	{
 		id: 'sinking-funds',
 		title: 'Sinking funds',
+		short: 'Sinking funds',
 		kind: 'out',
 		intro:
 			'Costs that don’t come every month but always come. Put the yearly total and we’ll spread it out, so they never catch you off guard.',
