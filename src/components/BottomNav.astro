@@ -8,7 +8,7 @@
  *   and grows from where it was on the previous page.
  * - With a mouse/trackpad, arrows appear at either end to scroll the strip.
  */
-import { hiddenOnGuidedStart, type SidebarSection } from '../data/unstackMe';
+import { goalsAttr, hiddenOnGuidedStart, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
 	sections: SidebarSection[];
@@ -55,7 +55,7 @@ const arrow =
 		>
 			{
 				items.map((item) => (
-					<li class="shrink-0 snap-center data-journey-later:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined}>
+					<li class="shrink-0 snap-center data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
 						<a
 							href={`${basePath}/${item.slug}`}
 							class="block whitespace-nowrap rounded-ui px-3 py-2.5 text-xs font-semibold transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-sidebar"
@@ -113,9 +113,17 @@ const arrow =
 			});
 		}
 
+		// Progress counts only the pages in this visitor's journey (the goal filter may have hidden some).
+		const pages = [...scroller.querySelectorAll<HTMLElement>('li:not([data-goal-hidden])')];
+		const step = pages.findIndex((li) => li.querySelector('[aria-current="page"]')) + 1;
+		const progress = pages.length ? step / pages.length : Number(nav.dataset.progress);
+		const bar = nav.querySelector<HTMLElement>('[role="progressbar"]');
+		bar?.setAttribute('aria-valuemax', String(pages.length));
+		bar?.setAttribute('aria-valuenow', String(step));
+		bar?.setAttribute('aria-valuetext', step ? `Page ${step} of ${pages.length}` : 'Not started');
+
 		// Grow the progress line from wherever it was on the previous page.
 		const fill = nav.querySelector<HTMLElement>('[data-progress-fill]');
-		const progress = Number(nav.dataset.progress);
 		const KEY = 'bottom-nav-progress';
 		let previous: number | null = null;
 		try {
@@ -124,10 +132,11 @@ const arrow =
 		} catch {
 			// Storage unavailable (e.g. private mode) — just show the current value.
 		}
-		if (fill && previous !== null && !Number.isNaN(previous) && previous !== progress) {
+		if (fill) {
+			const from = previous !== null && !Number.isNaN(previous) ? previous : progress;
 			const transition = fill.style.transition;
 			fill.style.transition = 'none';
-			fill.style.width = `${previous * 100}%`;
+			fill.style.width = `${from * 100}%`;
 			fill.getBoundingClientRect();
 			fill.style.transition = transition;
 			fill.style.width = `${progress * 100}%`;

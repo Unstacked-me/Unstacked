@@ -6,19 +6,18 @@ import { goalIcons, type GoalId } from '../data/goals';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
-// Topic cards under the headline. Links point at the closest Unstack Me page for now.
-// A card without an `href` shows as "Coming soon" and isn't clickable.
-const cards: { label: string; blurb: string; href?: string; icon: GoalId }[] = [
-	{ label: 'Home Ownership', blurb: 'Get on the property ladder', href: '/unstackme/home-ownership', icon: 'home' },
-	{ label: 'Reducing debt', blurb: 'Clear the costly stuff first', href: '/unstackme/bad-debt', icon: 'debt' },
-	// "Investing" is still coming soon, so this points at Pension matching for now.
-	{ label: 'Growing Wealth', blurb: 'Make your money work for you', href: '/unstackme/pension-matching', icon: 'wealth' },
-	// Add `href: '/unstackme/investing'` once that page exists.
-	{ label: 'Investing', blurb: 'Build long-term wealth', icon: 'invest' },
-	// No credit guide yet: add an `href` once one exists.
-	{ label: 'Building credit score', blurb: 'Borrow on better terms', icon: 'credit' },
-	{ label: 'Not sure yet', blurb: 'Start at the beginning', href: '/unstackme/what-is-unstacked', icon: 'unsure' },
-];
+// Topic cards under the headline. Each opens "What are your goals?" with its goal
+// already picked (?goal=<id>). Set `href: undefined` to show a card as "Coming soon".
+const cards: { label: string; blurb: string; href?: string; icon: GoalId }[] = (
+	[
+		{ label: 'Home Ownership', blurb: 'Get on the property ladder', icon: 'home' },
+		{ label: 'Reducing debt', blurb: 'Clear the costly stuff first', icon: 'debt' },
+		{ label: 'Growing Wealth', blurb: 'Make your money work for you', icon: 'wealth' },
+		{ label: 'Investing', blurb: 'Build long-term wealth', icon: 'invest' },
+		{ label: 'Building credit score', blurb: 'Borrow on better terms', icon: 'credit' },
+		{ label: 'Not sure yet', blurb: 'Start at the beginning', icon: 'unsure' },
+	] as const
+).map((card) => ({ ...card, href: `/unstackme/what-are-your-goals?goal=${card.icon}` }));
 
 // Frosted "glass" panel, like the floating screens in the background photo.
 const glass =

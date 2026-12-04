@@ -1,4 +1,5 @@
 import type { Icon } from './icons';
+import type { GoalId } from './goals';
 
 export interface SidebarItem {
 	label: string;
@@ -11,6 +12,11 @@ export interface SidebarItem {
 	 * bar) until the visitor has been further into the section.
 	 */
 	guidedStart?: boolean;
+	/**
+	 * Only part of the visitor's journey when one of these goals was picked on
+	 * "What are your goals?". Items without `goals` always show.
+	 */
+	goals?: GoalId[];
 }
 
 export interface SidebarSection {
@@ -35,12 +41,12 @@ export const unstackMeSidebar: SidebarSection[] = [
 			{ label: 'Budgeting', slug: 'budgeting' },
 			{ label: 'Priorities', slug: 'priorities' },
 			{ label: 'Emergency buffer', slug: 'emergency-buffer' },
-			{ label: 'Bad debt', slug: 'bad-debt' },
+			{ label: 'Bad debt', slug: 'bad-debt', goals: ['debt'] },
 			{ label: 'Pension matching', slug: 'pension-matching' },
 			{ label: 'Full emergency fund', slug: 'full-emergency-fund' },
-			{ label: 'Home ownership', slug: 'home-ownership' },
-			{ label: 'Investing', slug: 'investing', comingSoon: true },
-			{ label: 'Business', slug: 'business', comingSoon: true },
+			{ label: 'Home ownership', slug: 'home-ownership', goals: ['home'] },
+			{ label: 'Investing', slug: 'investing', comingSoon: true, goals: ['invest', 'wealth'] },
+			{ label: 'Business', slug: 'business', comingSoon: true, goals: ['wealth'] },
 			{ label: 'Maintaining', slug: 'maintaining' },
 			{ label: 'Summary', slug: 'summary' },
 		],
@@ -83,3 +89,6 @@ export const guidePosition = (sections: SidebarSection[], slug: string) => {
 		next: index >= 0 && index < pages.length - 1 ? pages[index + 1] : undefined,
 	};
 };
+
+/** Value for an item's `data-goals` attribute (read by the goal filter scripts). */
+export const goalsAttr = (item: SidebarItem) => item.goals?.join(' ');

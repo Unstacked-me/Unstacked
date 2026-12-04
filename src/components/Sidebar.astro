@@ -9,7 +9,7 @@
  */
 import BottomNav from './BottomNav.astro';
 import MenuIcon from './MenuIcon.astro';
-import { hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
+import { goalsAttr, hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
 	sections: SidebarSection[];
@@ -61,13 +61,13 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 						{section.items.length === 0 && <li class="px-2 py-1 text-[13px] opacity-60">Coming soon</li>}
 						{section.items.map((item) =>
 							item.comingSoon ? (
-								<li class="data-journey-later:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined}>
+								<li class="data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
 									<span class="block px-2 py-1 text-[13px] opacity-60" aria-disabled="true">
 										{item.label} (coming soon)
 									</span>
 								</li>
 							) : (
-								<li class="data-journey-later:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined}>
+								<li class="data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
 									<a
 										href={`${basePath}/${item.slug}`}
 										class={`block rounded-ui px-2 py-1 text-[13px] aria-[current=page]:bg-sidebar-hover ${hoverBg} ${focusRing}`}
@@ -106,5 +106,20 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 		if (furthest > current) {
 			document.querySelectorAll('[data-journey-later]').forEach((el) => el.removeAttribute('data-journey-later'));
 		}
+	})();
+
+	// Goal filter: once the visitor has confirmed their goals ("unstackme-plan", saved by
+	// "What are your goals?"), hide pages tied only to goals they didn't pick.
+	// No saved plan yet means nothing is filtered.
+	(() => {
+		let plan = null;
+		try {
+			plan = JSON.parse(localStorage.getItem('unstackme-plan') ?? 'null');
+		} catch {}
+		if (!Array.isArray(plan)) return;
+		document.querySelectorAll('[data-goals]').forEach((el) => {
+			const wanted = el.dataset.goals.split(' ').some((goal) => plan.includes(goal));
+			el.toggleAttribute('data-goal-hidden', !wanted);
+		});
 	})();
 </script>

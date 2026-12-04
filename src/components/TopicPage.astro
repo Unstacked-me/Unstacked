@@ -8,17 +8,25 @@ import Layout from '../layouts/Layout.astro';
 import Sidebar from './Sidebar.astro';
 import PageBanner from './PageBanner.astro';
 import TldrToggle from './TldrToggle.astro';
-import { unstackMeSidebar, guidePosition } from '../data/unstackMe';
+import { unstackMeSidebar, guidePages, guidePosition } from '../data/unstackMe';
 
 interface Props {
 	/** Heading shown on the page (also used in the browser tab title). */
 	title: string;
 	/** This guide's slug, e.g. "emergency-buffer". */
 	slug: string;
+	/** Leave out the Next link (e.g. when the page has its own way forward). */
+	hideNext?: boolean;
 }
 
-const { title, slug } = Astro.props;
-const { step, total, previous, next } = guidePosition(unstackMeSidebar, slug);
+const { title, slug, hideNext = false } = Astro.props;
+const position = guidePosition(unstackMeSidebar, slug);
+const { step, total, previous } = position;
+const next = hideNext ? undefined : position.next;
+
+// Every guide page with the goals it belongs to, so the script below can skip pages
+// the visitor's goals leave out when working out the step and Previous / Next.
+const journey = JSON.stringify(guidePages(unstackMeSidebar).map(({ slug, label, goals }) => ({ slug, label, goals })));
 
 const navCard =
 	'flex min-w-0 flex-col gap-0.5 rounded-ui border border-ink/10 bg-white px-3 py-3 focus-visible:outline-2 sm:px-4 focus-visible:outline-offset-2 focus-visible:outline-accent dark:border-line dark:bg-layer-2';
@@ -29,14 +37,14 @@ const navCard =
 
 	<PageBanner />
 
-	<article class="mx-auto max-w-2xl px-6 pt-5 pb-12 text-base leading-relaxed text-ink">
+	<article class="mx-auto max-w-2xl px-6 pt-5 pb-12 text-base leading-relaxed text-ink" data-journey={journey} data-slug={slug} data-hide-next={hideNext || undefined}>
 		<div class="flex justify-end"><TldrToggle /></div>
 
 		<header class="mt-4 mb-8 text-center">
 			{
 				step > 0 && (
 					<p class="mb-2 text-xs font-semibold tracking-[0.12em] text-ink/55 uppercase">
-						Unstack Me · Step {step} of {total}
+						Unstack Me · Step <span data-step>{step}</span> of <span data-total>{total}</span>
 					</p>
 				)
 			}
@@ -52,17 +60,17 @@ const navCard =
 			(previous || next) && (
 				<nav aria-label="Guide pages" class="mt-12 grid grid-cols-2 gap-3 border-t border-ink/10 pt-8 dark:border-line">
 					{previous ? (
-						<a href={`/unstackme/${previous.slug}`} class={navCard}>
+						<a href={`/unstackme/${previous.slug}`} class={navCard} data-nav="previous">
 							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">← Previous</span>
-							<span class="w-full truncate text-sm font-semibold sm:text-base">{previous.label}</span>
+							<span class="w-full truncate text-sm font-semibold sm:text-base" data-nav-label>{previous.label}</span>
 						</a>
 					) : (
 						<span />
 					)}
 					{next && (
-						<a href={`/unstackme/${next.slug}`} class={`${navCard} items-end text-right`}>
+						<a href={`/unstackme/${next.slug}`} class={`${navCard} items-end text-right`} data-nav="next">
 							<span class="text-xs font-semibold tracking-wide text-ink/55 uppercase">Next →</span>
-							<span class="w-full truncate text-sm font-semibold text-accent-text sm:text-base">{next.label}</span>
+							<span class="w-full truncate text-sm font-semibold text-accent-text sm:text-base" data-nav-label>{next.label}</span>
 						</a>
 					)}
 				</nav>
@@ -70,3 +78,39 @@ const navCard =
 		}
 	</article>
 </Layout>
+
+<script>
+	// Goal filter: skip pages the visitor's confirmed goals ("unstackme-plan") leave out,
+	// so the step count and Previous / Next follow their own journey.
+	type Page = { slug: string; label: string; goals?: string[] };
+	const article = document.querySelector<HTMLElement>('[data-journey]');
+	let plan: unknown = null;
+	try {
+		plan = JSON.parse(localStorage.getItem('unstackme-plan') ?? 'null');
+	} catch {}
+
+	if (article && Array.isArray(plan)) {
+		const picked: string[] = plan;
+		const all: Page[] = JSON.parse(article.dataset.journey!);
+		const slug = article.dataset.slug;
+		const pages = all.filter((p) => p.slug === slug || !p.goals || p.goals.some((g) => picked.includes(g)));
+		const index = pages.findIndex((p) => p.slug === slug);
+
+		if (index >= 0) {
+			const stepEl = article.querySelector('[data-step]');
+			const totalEl = article.querySelector('[data-total]');
+			if (stepEl) stepEl.textContent = String(index + 1);
+			if (totalEl) totalEl.textContent = String(pages.length);
+
+			const point = (which: 'previous' | 'next', page: Page | undefined) => {
+				const link = article.querySelector<HTMLAnchorElement>(`[data-nav="${which}"]`);
+				if (!link) return;
+				if (!page) return link.replaceWith(document.createElement('span'));
+				link.href = `/unstackme/${page.slug}`;
+				link.querySelector('[data-nav-label]')!.textContent = page.label;
+			};
+			point('previous', pages[index - 1]);
+			if (!article.dataset.hideNext) point('next', pages[index + 1]);
+		}
+	}
+</script>
