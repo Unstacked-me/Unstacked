@@ -93,9 +93,11 @@ export const budgetSections: BudgetSection[] = [
 		title: 'Debts and commitments',
 		short: 'Commitments',
 		kind: 'out',
-		intro: 'Regular payments you’ve signed up for. For debts, put what you actually pay each month.',
+		intro:
+			'Regular payments you’ve signed up for. For debts, put what you actually pay each month. If you use credit cards, put what you buy with them in the other steps as normal – here, tell us what goes on them and what you pay off, and we’ll work out if the balance is going up or down.',
 		items: [
-			{ id: 'credit-cards', label: 'Credit cards' },
+			{ id: 'credit-cards', label: 'Credit card repayments', hint: 'What you pay off your cards each month' },
+			{ id: 'card-spending', label: 'Spending on credit cards', hint: 'Roughly what you buy on them each month. Leave blank if unsure' },
 			{ id: 'loans-finance', label: 'Loans and car finance' },
 			{ id: 'buy-now-pay-later', label: 'Buy now, pay later', hint: 'Klarna, Clearpay, PayPal Pay in 3' },
 			{ id: 'subscriptions', label: 'Subscriptions', hint: 'Streaming, apps, gym, memberships' },

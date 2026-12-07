@@ -21,6 +21,8 @@ export interface Columns {
 export interface Transaction {
 	/** Stable across re-reads: "<file>:<row>". */
 	key: string;
+	/** Which loaded file it came from. */
+	fileIndex: number;
 	date: Date | null;
 	dateText: string;
 	description: string;
@@ -35,10 +37,14 @@ export interface Transaction {
 const norm = (cell: string) => cell.trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Header names, best first.
-const DESCRIPTION = ['name', 'payee', 'counter party', 'counterparty', 'merchant', 'description', 'transaction description', 'narrative', 'details', 'memo', 'reference'];
+const DESCRIPTION = [
+	'name', 'payee', 'counter party', 'counterparty', 'merchant', 'description', 'transaction description', 'narrative', 'details',
+	// Headings seen on PDF statements
+	'payment type and details', 'transaction details', 'particulars', 'transactions', 'transaction', 'memo', 'reference',
+];
 const isDate = (h: string) => /\bdate\b/.test(h);
 const isAmount = (h: string) => h === 'amount' || h === 'value' || /^amount ?\(/.test(h) || h === 'transaction amount';
-const isIn = (h: string) => /^(money in|paid in|credit|credits|credit amount|in)\b/.test(h);
+const isIn = (h: string) => /^(money in|paid in|credit|credits|credit amount|deposits?|in)\b/.test(h);
 const isOut = (h: string) => /^(money out|paid out|debit|debits|debit amount|out|withdrawn|withdrawals?)\b/.test(h);
 
 /** Turns "£1,234.50", "-12.00", "(12.00)", "12.00 DR" into a number (null if it isn't one). */
@@ -147,6 +153,7 @@ export const readTransactions = (rows: string[][], fileIndex: number, headerRow:
 		const dateText = (row[columns.date] ?? '').trim();
 		transactions.push({
 			key: `${fileIndex}:${r}`,
+			fileIndex,
 			date: parseDate(dateText),
 			dateText,
 			description,
@@ -165,10 +172,35 @@ export const categorise = (transaction: Transaction) => {
 	return statementRules.find((rule) => (!rule.dir || rule.dir === dir) && rule.match.test(text))?.item ?? '';
 };
 
-/** How many months the transactions cover (at least one). */
+/**
+ * How many months the transactions cover (at least one).
+ * The first and last transactions rarely fall on the statement's first and last day,
+ * so the gap between them undercounts the period. With n transactions spread through a
+ * period, that gap is on average (n − 1) / (n + 1) of it, so scale back up by that.
+ * Then round to whole months when it's within a week of one.
+ */
 export const monthsCovered = (transactions: Transaction[]) => {
 	const times = transactions.map((t) => t.date?.getTime()).filter((t): t is number => t !== undefined);
 	if (times.length < 2) return 1;
-	const days = (Math.max(...times) - Math.min(...times)) / 86_400_000 + 1;
-	return Math.max(1, days / (365.25 / 12));
+	const n = times.length;
+	const days = ((Math.max(...times) - Math.min(...times)) / 86_400_000) * ((n + 1) / (n - 1));
+	const months = days / (365.25 / 12);
+	// Statements usually cover whole months, so snap to one when the estimate is close.
+	const whole = Math.round(months);
+	return Math.max(1, Math.abs(months - whole) <= 0.25 ? whole : months);
 };
+
+/** A repayment as it shows on a credit card statement ("Payment received – thank you"). */
+const CARD_REPAYMENT = /\b(payment received|payment - thank|payment thank|thank you|direct debit payment|dd payment|payment by direct debit)\b/i;
+// (Not "bank giro credit" or "faster payment received": those are everyday money in on a current account.)
+/** Whether the text reads like a card repayment, whichever way round the file's signs are. */
+export const mentionsCardRepayment = (transaction: Transaction) => CARD_REPAYMENT.test(`${transaction.description} ${transaction.reference}`);
+export const isCardRepayment = (transaction: Transaction) =>
+	transaction.amount > 0 && CARD_REPAYMENT.test(`${transaction.description} ${transaction.reference}`);
+
+/**
+ * Whether a file looks like a credit card statement: spending showed as positive
+ * numbers (so it was flipped), or it has a "payment received" line.
+ */
+export const looksLikeCardStatement = (transactions: Transaction[], flipped: boolean) =>
+	flipped || transactions.some(isCardRepayment);

@@ -30,7 +30,7 @@ const field =
 		<div class="min-w-0">
 			<h2 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">Import a bank statement</h2>
 			<p class="mt-1 text-ink/70">
-				Export your transactions as a CSV from your banking app or online banking, and we’ll sort every one for you.
+				Download your transactions from your banking app or online banking – a CSV is best, but a PDF statement works too – and we’ll sort every one for you.
 				You can check them all before anything goes into the form. A few months gives a truer picture – if you add more than one account, export the same
 				dates from each.
 			</p>
@@ -50,11 +50,11 @@ const field =
 		<label class={`${brandButton} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`} data-spin-on-hover>
 			<span class="spin-layer" aria-hidden="true" data-spin-layer></span>
 			<span data-statement-pick-label>Choose statement</span>
-			<input type="file" accept=".csv,text/csv" multiple class="sr-only" data-statement-input />
+			<input type="file" accept=".csv,text/csv,.pdf,application/pdf" multiple class="sr-only" data-statement-input />
 		</label>
 		<button type="button" class={`${buttonOutline} hidden`} data-statement-clear>Clear</button>
 	</div>
-	<p class="mt-2 text-xs text-ink/60" aria-live="polite" data-statement-message>CSV files only. Most UK banks offer one under “Export” or “Download transactions”.</p>
+	<p class="mt-2 text-xs text-ink/60" aria-live="polite" data-statement-message>CSV or PDF. A CSV is best – most UK banks offer one under “Export” or “Download transactions”.</p>
 
 	<!-- Results: shown once a statement is read -->
 	<div hidden data-statement-results>
@@ -96,6 +96,10 @@ const field =
 		<p class="text-xs text-ink/60">Every transaction and where we’ve put it. Sort anything we couldn’t place.</p>
 
 		<!-- Per file: fix the columns if we guessed wrong -->
+		<p hidden class="mt-3 rounded-ui bg-tint px-3 py-2.5 text-xs dark:bg-white/[0.06]" data-statement-card-note>
+			<strong>Credit card repayments are left out.</strong> Your card statement already shows what you bought, so counting the
+			repayments too would count it twice. If you also pay off a card you haven’t added, change those back to “Credit cards”.
+		</p>
 		<div class="mt-3 flex flex-col gap-2 empty:hidden" data-statement-files></div>
 
 		<!-- Filter and search -->
@@ -159,7 +163,7 @@ const field =
 
 <script>
 	import { parseCsv } from '../scripts/csv';
-	import { categorise, detectColumns, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
+	import { categorise, detectColumns, isCardRepayment, looksLikeCardStatement, mentionsCardRepayment, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
 	import { IGNORE } from '../data/statementRules';
 	import { monthColumns, pounds as wholePounds, rankedBars, type RankedBar } from '../scripts/charts';
 
@@ -189,12 +193,27 @@ const field =
 		const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 		const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-		type LoadedFile = { name: string; rows: string[][]; headerRow: number; columns: Columns; flip: boolean };
+		/** `card`: a credit card statement. `text`: the file as read, to spot the same file added twice. */
+		type LoadedFile = { name: string; text: string; rows: string[][]; headerRow: number; columns: Columns; flip: boolean; card: boolean };
 		let files: LoadedFile[] = [];
 		let transactions: Transaction[] = [];
 		/** Where the visitor has said a payee's transactions go (overrides the rules). */
 		const chosen = new Map<string, string>();
-		const categoryOf = (t: Transaction) => chosen.get(t.payee) ?? categorise(t);
+		const hasCard = () => files.some((file) => file.card);
+		/**
+		 * Where a transaction goes. The visitor's choice wins; then, with a credit card
+		 * statement loaded, card repayments count as moving money between accounts (the
+		 * card's own statement already shows what was bought, so counting both would
+		 * double it); then the keyword rules.
+		 */
+		const categoryOf = (t: Transaction) => {
+			if (chosen.has(t.payee)) return chosen.get(t.payee)!;
+			const fromCard = files[t.fileIndex]?.card;
+			if (fromCard && isCardRepayment(t)) return IGNORE;
+			const item = categorise(t);
+			if (item === 'credit-cards' && !fromCard && hasCard()) return IGNORE;
+			return item;
+		};
 
 		// ---- Reading files ----
 
@@ -205,13 +224,39 @@ const field =
 			render();
 		};
 
+		const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+		const pdfMessages = {
+			scanned: 'looks like a scan or photo, so there’s no text we can read. Download a CSV (or a PDF straight from online banking) instead.',
+			password: 'is password-protected. Save a copy without the password, or download a CSV instead.',
+			'no-table': 'doesn’t have a transactions table we recognise. A CSV export from your bank will work.',
+			broken: 'couldn’t be opened – is it a PDF statement?',
+		};
+
 		const load = async (picked: File[]) => {
 			const added: string[] = [];
 			const failed: string[] = [];
+			const skipped: string[] = [];
+			const pdfProblems: string[] = [];
 			for (const file of picked) {
-				const rows = parseCsv(await file.text());
+				let rows: string[][];
+				if (isPdf(file)) {
+					// Loaded only now, so the page stays light for everyone using CSVs.
+					const { readPdfStatement, PdfStatementError } = await import('../scripts/pdfStatement');
+					try {
+						rows = await readPdfStatement(file);
+					} catch (error) {
+						const problem = error instanceof PdfStatementError ? error.problem : 'broken';
+						pdfProblems.push(`${file.name} ${pdfMessages[problem]}`);
+						continue;
+					}
+				} else rows = parseCsv(await file.text());
+				const text = JSON.stringify(rows);
+				if (files.some((loaded) => loaded.text === text)) {
+					skipped.push(file.name);
+					continue;
+				}
 				const { headerRow, columns } = detectColumns(rows);
-				const loaded: LoadedFile = { name: file.name, rows, headerRow, columns, flip: false };
+				const loaded: LoadedFile = { name: file.name, text, rows, headerRow, columns, flip: false, card: false };
 				const found = readTransactions(rows, files.length, headerRow, columns, false);
 				if (!found.length) {
 					failed.push(file.name);
@@ -219,14 +264,21 @@ const field =
 				}
 				// Most statements show spending as negative; if nearly everything is positive, it's the other way round.
 				const positive = found.filter((t) => t.amount > 0).length;
-				if (columns.amount >= 0 && positive > found.length * 0.8 && found.length > 5) loaded.flip = true;
+				// (Or, on a card statement: the "Payment received" lines are negative, so spending is positive.)
+				const repayments = found.filter(mentionsCardRepayment);
+				const repaymentsNegative = repayments.length > 0 && repayments.every((t) => t.amount < 0);
+				if (columns.amount >= 0 && ((positive > found.length * 0.8 && found.length > 5) || repaymentsNegative)) loaded.flip = true;
+				const signed = loaded.flip ? found.map((t) => ({ ...t, amount: -t.amount })) : found;
+				loaded.card = looksLikeCardStatement(signed, loaded.flip);
 				files.push(loaded);
 				added.push(file.name);
 			}
 			rebuild();
 			const parts = [];
 			if (added.length) parts.push(`Read ${added.join(', ')}.`);
-			if (failed.length) parts.push(`Couldn’t find any transactions in ${failed.join(', ')} – is it a CSV export from your bank?`);
+			if (skipped.length) parts.push(`${skipped.join(', ')} ${skipped.length === 1 ? 'is' : 'are'} already added, so we left ${skipped.length === 1 ? 'it' : 'them'} out.`);
+			if (failed.length) parts.push(`Couldn’t find any transactions in ${failed.join(', ')} – is it a statement from your bank?`);
+			parts.push(...pdfProblems);
 			message.textContent = parts.join(' ') || defaultMessage;
 		};
 
@@ -264,7 +316,7 @@ const field =
 				details.className = 'rounded-ui border border-ink/10 px-3 py-2 dark:border-line';
 				const summary = document.createElement('summary');
 				summary.className = 'cursor-pointer text-xs text-ink/70';
-				summary.textContent = `${file.name} – columns look wrong? Fix them here`;
+				summary.textContent = `${file.name}${file.card ? ' (credit card)' : ''} – columns look wrong? Fix them here`;
 				details.append(summary);
 
 				const headers = file.headerRow >= 0 ? file.rows[file.headerRow] : (file.rows[0] ?? []).map((cell, c) => `Column ${c + 1} (e.g. ${cell.slice(0, 18)})`);
@@ -298,6 +350,18 @@ const field =
 				});
 				flip.append(box, 'Money in and out are the wrong way round');
 				grid.append(flip);
+				const card = document.createElement('label');
+				card.className = 'col-span-full flex items-center gap-2 text-xs';
+				const cardBox = document.createElement('input');
+				cardBox.type = 'checkbox';
+				cardBox.className = 'size-4 accent-accent';
+				cardBox.checked = file.card;
+				cardBox.addEventListener('change', () => {
+					file.card = cardBox.checked;
+					rebuild();
+				});
+				card.append(cardBox, 'This is a credit card statement');
+				grid.append(card);
 				details.append(grid);
 				filesBox.append(details);
 				if (i === files.length - 1 && !transactions.length) details.open = true;
@@ -366,6 +430,7 @@ const field =
 				: `${Math.round(months)} month${Math.round(months) === 1 ? '' : 's'}`;
 
 			renderOverview(months);
+			$('[data-statement-card-note]').hidden = !hasCard();
 
 			// Rows
 			const term = search.value.trim().toLowerCase();
@@ -430,11 +495,30 @@ const field =
 				const monthly = (incomeIds.has(item) ? total : -total) / months;
 				amounts[item] = Math.max(0, Math.round(monthly * 100) / 100);
 			}
+			// Credit cards: what's bought on a card is already in its sections, and repayments are
+			// left out of them. The form's Debts step takes what was paid off and what went on the
+			// card, and works out from those whether the balance went up (borrowing) or down.
+			const cardTransactions = transactions.filter((t) => files[t.fileIndex]?.card);
+			const repaid = cardTransactions.filter((t) => isCardRepayment(t) && categoryOf(t) === IGNORE).reduce((sum, t) => sum + t.amount, 0) / months;
+			const spent = -cardTransactions.filter((t) => !isCardRepayment(t)).reduce((sum, t) => sum + t.amount, 0) / months;
+			const round = (value: number) => Math.round(Math.max(0, value) * 100) / 100;
+			if (cardTransactions.length) {
+				amounts['credit-cards'] = round((amounts['credit-cards'] ?? 0) + repaid);
+				amounts['card-spending'] = round(spent);
+			}
+			const cardChange = cardTransactions.length ? spent - repaid : 0;
 			form?.dispatchEvent(new CustomEvent('budget:fill', { detail: amounts }));
+
 			const unsorted = transactions.filter((t) => !categoryOf(t)).length;
+			const cardNote =
+				cardChange > 0
+					? ` Your credit card balance went up by about ${wholePounds.format(cardChange)} a month.`
+					: cardChange < 0
+						? ` You paid your credit card down by about ${wholePounds.format(-cardChange)} a month.`
+						: '';
 			message.textContent = `Filled in ${Object.keys(amounts).length} items from ${transactions.length} transactions over ${months.toFixed(1)} months.${
 				unsorted ? ` ${unsorted} still need sorting and weren’t counted.` : ''
-			}`;
+			}${cardNote}`;
 		});
 
 		render();

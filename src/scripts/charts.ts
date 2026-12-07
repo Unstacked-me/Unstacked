@@ -7,18 +7,20 @@
  * Charts redraw in the right colours when the theme changes.
  */
 import {
+	ArcElement,
 	BarController,
 	BarElement,
 	CategoryScale,
 	Chart,
 	Legend,
 	LinearScale,
+	PieController,
 	Tooltip,
 	type ChartConfiguration,
 	type Plugin,
 } from 'chart.js';
 
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
+Chart.register(ArcElement, PieController, BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 export const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
 
@@ -40,6 +42,12 @@ export const chartColours = () => {
 		grid: dark ? 'rgba(255,255,255,0.08)' : 'rgba(35,31,32,0.08)',
 		tooltip: dark ? '#f5f5f5' : '#231f20',
 		tooltipText: dark ? '#231f20' : '#ffffff',
+		/** Pie slices: five steps of brand purple, most prominent first (light: dark → light; dark: the reverse). */
+		slices: dark ? ['#ead9fc', '#cfa6f8', '#b277f5', '#9a45f0', '#7d1fd9'] : ['#3f0472', '#5e05b0', '#8020e0', '#a560f0', '#c08af5'],
+		/** Card background, for the gaps between slices. */
+		surface: dark ? '#242424' : '#ffffff',
+		/** Spending more than comes in: the status red, with a label beside it. */
+		shortfall: dark ? '#eb6263' : '#dc3c3d',
 	};
 };
 
@@ -230,5 +238,102 @@ export const monthColumns = (canvas: HTMLCanvasElement) => {
 			chart.data.datasets[1].data = months.map((m) => m.moneyOut);
 			chart.update();
 		},
+	};
+};
+
+/**
+ * A pie of how a whole (money in, or money out when that's bigger) splits. Slices keep
+ * their order and colour whatever their size; `muted` ones (e.g. "Left over") are grey.
+ * A shortfall (spending more than comes in) shows as a red ring around the outside,
+ * going as far round as its share of money out.
+ * The page draws its own legend, so `onPaint` hands back each slice's colour.
+ */
+export const pieChart = (canvas: HTMLCanvasElement, onPaint?: (colours: string[]) => void) => {
+	let total = 0;
+	let wholeLabel = '';
+	let muted: boolean[] = [];
+	let shortfall = 0;
+	// Datasets, outside in: the shortfall ring, a see-through gap, then the pie.
+	const RING = 0;
+	const GAP = 1;
+	const PIE = 2;
+	const config: ChartConfiguration<'pie'> = {
+		type: 'pie',
+		data: {
+			labels: [],
+			datasets: [
+				{ data: [], weight: 0.13, borderWidth: 0, borderRadius: 3, hoverOffset: 0 },
+				{ data: [1], weight: 0.06, borderWidth: 0, backgroundColor: 'transparent', hoverBackgroundColor: 'transparent' },
+				{ data: [], borderWidth: 2, hoverOffset: 6 },
+			],
+		},
+		options: {
+			maintainAspectRatio: false,
+			animation: { duration: 400 },
+			layout: { padding: 6 },
+			plugins: {
+				legend: { display: false },
+				tooltip: {
+					...tooltip(),
+					// Only the pie's slices and the red part of the ring.
+					filter: (item) => total > 0 && (item.datasetIndex === PIE || (item.datasetIndex === RING && item.dataIndex === 0)),
+					callbacks: {
+						title: (items) => (items[0]?.datasetIndex === RING ? 'Shortfall' : String(items[0]?.label ?? '')),
+						label: (item) => `${pounds.format(Number(item.raw))} a month`,
+						footer: (items) => {
+							const item = items[0];
+							if (!item || total <= 0) return '';
+							const share = `${Math.round((Number(item.raw) / total) * 100)}%`;
+							return item.datasetIndex === RING ? `${share} of money out isn't covered by money in` : `${share} of ${wholeLabel}`;
+						},
+					},
+				},
+			},
+		},
+	};
+	const chart = new Chart(canvas, config);
+
+	const colours = () => {
+		const c = chartColours();
+		let next = 0;
+		return muted.map((grey) => (grey ? c.muted : c.slices[next++ % c.slices.length]));
+	};
+	const paint = () => {
+		const c = chartColours();
+		const pie = chart.data.datasets[PIE];
+		// Nothing filled in yet: one grey circle.
+		pie.backgroundColor = total > 0 ? colours() : [c.muted];
+		pie.borderColor = c.surface;
+		pie.hoverBorderColor = c.surface;
+		chart.data.datasets[RING].backgroundColor = [c.shortfall, 'transparent'];
+		chart.data.datasets[RING].hoverBackgroundColor = [c.shortfall, 'transparent'];
+		chart.options.plugins!.tooltip = { ...chart.options.plugins!.tooltip, ...tooltip() };
+		onPaint?.(colours());
+	};
+	onThemeChange(() => {
+		paint();
+		chart.update('none');
+	});
+
+	return {
+		/** `short`: how much more goes out than comes in (0 if none); the ring's share is of the pie's total. */
+		update(slices: { label: string; value: number; muted?: boolean }[], whole = 'the total', short = 0) {
+			total = slices.reduce((sum, slice) => sum + slice.value, 0);
+			wholeLabel = whole;
+			muted = slices.map((slice) => !!slice.muted);
+			shortfall = total > 0 ? Math.min(short, total) : 0;
+			chart.data.labels = total > 0 ? slices.map((slice) => slice.label) : ['Nothing yet'];
+			chart.data.datasets[PIE].data = total > 0 ? slices.map((slice) => slice.value) : [1];
+			chart.data.datasets[RING].data = [shortfall, total - shortfall];
+			// No shortfall: hide the ring and gap so the pie uses the full size.
+			chart.setDatasetVisibility(RING, shortfall > 0);
+			chart.setDatasetVisibility(GAP, shortfall > 0);
+			paint();
+			chart.update();
+		},
+		/** Re-measure, e.g. after the chart's screen was hidden when it was drawn. */
+		resize: () => chart.resize(),
+		/** The ring's colour, for the legend. */
+		shortfallColour: () => chartColours().shortfall,
 	};
 };

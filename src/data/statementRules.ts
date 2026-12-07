@@ -19,7 +19,7 @@ export interface StatementRule {
 
 export const statementRules: StatementRule[] = [
 	// ---- Money in ----
-	{ item: 'take-home-pay', dir: 'in', match: /\b(salary|wages?|payroll|net pay)\b/ },
+	{ item: 'take-home-pay', dir: 'in', match: /\b(salary|wages?|payroll|net pay|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]* pay)\b/ },
 	{ item: 'benefits', dir: 'in', match: /\b(dwp|universal credit|child benefit|hmrc child|tax credit|pip\b|esa\b|jsa\b)/ },
 	{ item: 'investment-income', dir: 'in', match: /\b(dividend|interest)\b/ },
 	{ item: 'property-income', dir: 'in', match: /\b(rent from|lodger|tenant)\b/ },
@@ -34,7 +34,7 @@ export const statementRules: StatementRule[] = [
 	{ item: 'loans-finance', dir: 'out', match: /\b(loan|motonovo|close brothers|black horse|zopa|novuna|santander consumer|hire purchase|car finance)\b/ },
 
 	// ---- Home ----
-	{ item: 'rent-mortgage', dir: 'out', match: /\b(mortgage|rent\b|letting|lettings|landlord)/ },
+	{ item: 'rent-mortgage', dir: 'out', match: /\b(mortgage|rent\b|letting|lettings|landlord|housing assoc|housing association|housing trust)/ },
 	{ item: 'council-tax', dir: 'out', match: /\b(council|borough|ctax|c tax)\b/ },
 	{ item: 'energy', dir: 'out', match: /\b(octopus energy|octopus|british gas|edf|e\.?on|ovo|scottish power|so energy|shell energy|utilita|sse\b|outfox)/ },
 	{ item: 'water', dir: 'out', match: /\b(thames water|severn trent|anglian water|united utilities|yorkshire water|southern water|welsh water|dwr cymru|south west water|affinity water|wessex water|water)\b/ },
@@ -50,7 +50,7 @@ export const statementRules: StatementRule[] = [
 	{ item: 'childcare', dir: 'out', match: /\b(nursery|childcare|childminder|after ?school|breakfast club)\b/ },
 	{ item: 'insurance', dir: 'out', match: /\b(insurance|insure|admiral|aviva|direct line|churchill|lv=|hastings|more ?than|legal & general|vitality|esure|axa)\b/ },
 	{ item: 'eating-out', dir: 'out', match: /\b(uber ?eats|deliveroo|just ?eat|mcdonald|kfc|burger king|nando|greggs|costa|starbucks|pret\b|caffe nero|domino|pizza|wagamama|subway|five guys|wetherspoon|restaurant|takeaway|cafe)/ },
-	{ item: 'public-transport', dir: 'out', match: /\b(tfl|trainline|national rail|lner|avanti|gwr|northern rail|southern rail|stagecoach|arriva|first bus|national express|megabus|uber\b|bolt\b|taxi)/ },
+	{ item: 'public-transport', dir: 'out', match: /\b(tfl|transport for london|trainline|national rail|lner|avanti|gwr|northern rail|southern rail|stagecoach|arriva|first bus|national express|megabus|uber\b|bolt\b|taxi)/ },
 	{ item: 'car-running', dir: 'out', match: /\b(shell|bp\b|esso|texaco|jet\b|gulf|petrol|fuel|parking|ringgo|paybyphone|justpark|dvla|car wash|ev charg|pod point|instavolt)/ },
 	{ item: 'car-upkeep', dir: 'out', match: /\b(kwik fit|halfords|mot\b|garage|tyres?)\b/ },
 
@@ -62,5 +62,5 @@ export const statementRules: StatementRule[] = [
 	{ item: 'leisure', dir: 'out', match: /\b(cinema|odeon|vue\b|cineworld|ticketmaster|eventbrite|steam|bowling|theatre|museum|golf|pub\b|bar\b)/ },
 	{ item: 'personal', dir: 'out', match: /\b(primark|next\b|h&m|zara|asos|jd sports|sports direct|tk ?maxx|uniqlo|river island|new look|barber|hair|salon|nails|boohoo|shein|vinted)/ },
 	{ item: 'birthdays-gifts', dir: 'out', match: /\b(moonpig|card factory|funky pigeon|interflora|clintons)\b/ },
-	{ item: 'other-spending', dir: 'out', match: /\b(amazon|amzn|ebay|argos|currys|paypal)/ },
+	{ item: 'other-spending', dir: 'out', match: /\b(amazon|amzn|ebay|argos|currys|paypal|cash machine|atm\b|cash withdrawal)/ },
 ];
