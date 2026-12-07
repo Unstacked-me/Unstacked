@@ -1,0 +1,107 @@
+---
+/**
+ * The "Remember on this device" switch, the "Also keep my statements" tick, and
+ * "Forget everything" (with a confirmation panel). Sits at the top of the budget form.
+ * Saving itself is done by BudgetForm and StatementImport through scripts/memory.ts.
+ */
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+---
+
+<div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-ink/10 px-5 py-3 text-xs sm:px-6 dark:border-line" data-remember>
+	<label class="group inline-flex cursor-pointer items-center gap-2 font-medium">
+		<input type="checkbox" role="switch" class="peer sr-only" data-remember-on />
+		<!-- Switch -->
+		<span
+			class="relative h-5 w-9 shrink-0 rounded-full bg-ink/20 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent dark:bg-white/20 dark:peer-checked:bg-accent-text"
+			aria-hidden="true"
+		>
+			<span class="absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform group-has-checked:translate-x-4"></span>
+		</span>
+		Remember on this device
+	</label>
+
+	<label hidden class="inline-flex cursor-pointer items-center gap-2" data-remember-statements-wrap>
+		<input type="checkbox" class="size-4 accent-accent" data-remember-statements />
+		Also keep my statements
+	</label>
+
+	<p class="order-last basis-full text-ink/60" aria-live="polite" data-remember-status>Off – everything is forgotten when you close the page.</p>
+
+	<button type="button" hidden class={`ml-auto rounded-ui px-1 font-semibold text-red-700 hover:underline dark:text-red-300 ${focusRing}`} data-forget-open>
+		Forget everything
+	</button>
+</div>
+
+<dialog
+	class="m-auto w-[calc(100%-2rem)] max-w-md rounded-ui bg-content p-0 text-ink shadow-[0_20px_60px_-15px_rgb(0_0_0/0.5)] backdrop:bg-black/50 backdrop:backdrop-blur-sm dark:border dark:border-line dark:bg-layer-1"
+	aria-labelledby="forget-title"
+	data-forget-panel
+>
+	<div class="p-5 text-sm sm:p-6">
+		<h2 id="forget-title" class="text-lg font-semibold text-accent-text">Forget everything?</h2>
+		<p class="mt-2 text-ink/80">This clears everything Unstacked has kept on this device:</p>
+		<ul class="mt-2 list-disc space-y-1 pl-5 text-ink/80">
+			<li>the figures in this form</li>
+			<li>any imported statements and how you sorted them</li>
+			<li>your goals and progress through Unstack Me</li>
+		</ul>
+		<p class="mt-3 text-ink/80">It can’t be undone. A CSV you’ve downloaded isn’t affected.</p>
+		<div class="mt-5 flex justify-end gap-3">
+			<button type="button" class={`rounded-ui border border-accent px-4 py-2 font-semibold text-accent dark:border-accent-text dark:text-accent-text ${focusRing}`} data-forget-cancel>
+				Cancel
+			</button>
+			<button type="button" class={`rounded-ui bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 ${focusRing}`} data-forget-confirm>
+				Forget everything
+			</button>
+		</div>
+	</div>
+</dialog>
+
+<script>
+	import { forgetEverything, hasSaved, setRemember, settings } from '../scripts/memory';
+
+	const bar = document.querySelector<HTMLElement>('[data-remember]');
+	const panel = document.querySelector<HTMLDialogElement>('[data-forget-panel]');
+
+	if (bar && panel) {
+		const on = bar.querySelector<HTMLInputElement>('[data-remember-on]')!;
+		const statements = bar.querySelector<HTMLInputElement>('[data-remember-statements]')!;
+		const statementsWrap = bar.querySelector<HTMLElement>('[data-remember-statements-wrap]')!;
+		const status = bar.querySelector<HTMLElement>('[data-remember-status]')!;
+		const forget = bar.querySelector<HTMLButtonElement>('[data-forget-open]')!;
+
+		const goalsSaved = () => ['unstackme-goals', 'unstackme-plan'].some((key) => localStorage.getItem(key));
+
+		const render = () => {
+			const s = settings();
+			on.checked = s.on;
+			statements.checked = s.statements;
+			statementsWrap.hidden = !s.on;
+			forget.hidden = !(s.on || hasSaved() || goalsSaved());
+			status.textContent = s.on
+				? s.statements
+					? 'Your figures and statements are kept on this device only, for 30 days after your last visit.'
+					: 'Your figures are kept on this device only, for 30 days after your last visit.'
+				: 'Off – everything is forgotten when you close the page.';
+		};
+
+		on.addEventListener('change', () => setRemember(on.checked, statements.checked));
+		statements.addEventListener('change', () => setRemember(true, statements.checked));
+		document.addEventListener('memory:change', render);
+		document.addEventListener('memory:saved', render);
+
+		forget.addEventListener('click', () => panel.showModal());
+		panel.querySelector('[data-forget-cancel]')!.addEventListener('click', () => panel.close());
+		panel.addEventListener('click', (event) => {
+			if (event.target === panel) panel.close();
+		});
+		panel.querySelector('[data-forget-confirm]')!.addEventListener('click', () => {
+			forgetEverything();
+			panel.close();
+			status.textContent = 'Done – everything has been forgotten.';
+			on.focus();
+		});
+
+		render();
+	}
+</script>

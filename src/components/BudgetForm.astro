@@ -9,11 +9,13 @@
  * hand, or upload a CSV this form downloaded before. A bank statement picked as a
  * saved file is handed to the importer instead.
  *
- * Everything stays in the page: nothing is saved or sent anywhere.
+ * Nothing is sent anywhere. Figures are only kept, in this browser, if the visitor
+ * switches on "Remember on this device" (RememberBar, scripts/memory.ts).
  */
 import { budgetSections, frequencies } from '../data/budget';
 import { brandButton } from '../data/styles';
 import StatementImport from './StatementImport.astro';
+import RememberBar from './RememberBar.astro';
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-accent-text ${focusRing}`;
@@ -34,7 +36,7 @@ const startChoices = [
 		id: 'import',
 		title: 'Import a bank statement',
 		badge: 'Quickest',
-		description: 'Upload your bank’s CSV export and we’ll sort every transaction for you.',
+		description: 'Upload your bank’s CSV export or PDF statement and we’ll sort every transaction for you.',
 		icon: [
 			'M8.277.084a.5.5 0 0 0-.554 0l-7.5 5A.5.5 0 0 0 .5 6h1.875v7H1.5a.5.5 0 0 0 0 1h13a.5.5 0 1 0 0-1h-.875V6H15.5a.5.5 0 0 0 .277-.916zM12.375 6v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zm-2.5 0v7h-1.25V6zM8 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2M.5 15a.5.5 0 0 0 0 1h15a.5.5 0 1 0 0-1z',
 		],
@@ -75,6 +77,9 @@ const sectionData = JSON.stringify(
 	data-frequencies={frequencyData}
 	data-sections={sectionData}
 >
+	<!-- Opt-in "Remember on this device" and "Forget everything" -->
+	<RememberBar />
+
 	<!-- The start screen or the steps: one shows at a time -->
 	<div class="grid grid-cols-[minmax(0,1fr)] p-5 text-sm sm:p-6" data-budget-views>
 		<!-- Start: pick how to begin -->
@@ -301,6 +306,7 @@ const sectionData = JSON.stringify(
 <script>
 	import { parseCsv } from '../scripts/csv';
 	import { pieChart } from '../scripts/charts';
+	import { load, save } from '../scripts/memory';
 
 	type Frequency = { id: string; label: string; perYear: number };
 	type Section = { id: string; title: string; short: string; kind: 'in' | 'out'; items: { id: string; label: string }[] };
@@ -339,6 +345,7 @@ const sectionData = JSON.stringify(
 				if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				(view === 'start' ? startView : importView).querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
 			}
+			saveForm();
 		};
 		form.addEventListener('click', (event) => {
 			const choice = (event.target as HTMLElement).closest<HTMLElement>('[data-start]')?.dataset.start;
@@ -496,8 +503,29 @@ const sectionData = JSON.stringify(
 			);
 		};
 
-		form.addEventListener('input', update);
-		form.addEventListener('change', update);
+		// ---- Remembering on this device (only if the visitor has switched it on) ----
+
+		type SavedForm = { amounts: Record<string, { amount: string; frequency: string }>; view: typeof mode; step: number };
+		let restoring = true; // don't save half-restored state while loading
+		const saveForm = () => {
+			if (restoring) return;
+			const amounts: SavedForm['amounts'] = {};
+			for (const input of form.querySelectorAll<HTMLInputElement>('[data-amount]')) {
+				const id = input.dataset.amount!;
+				if (input.value.trim()) amounts[id] = { amount: input.value, frequency: frequencySelect(id).value };
+			}
+			save('form', { amounts, view: mode, step: current } satisfies SavedForm);
+		};
+
+		const onEdit = (event: Event) => {
+			// Only the form's own boxes count (not the importer's search or the Remember switch).
+			if (!(event.target as HTMLElement).closest('[data-amount], [data-frequency]')) return;
+			update();
+			saveForm();
+		};
+		form.addEventListener('input', onEdit);
+		form.addEventListener('change', onEdit);
+		document.addEventListener('memory:change', saveForm);
 
 		// ---- Moving between steps ----
 
@@ -522,6 +550,7 @@ const sectionData = JSON.stringify(
 				if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
 				steps[current].querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
 			}
+			saveForm();
 		};
 
 		// Next is the form's submit button, so Enter in a box moves on too.
@@ -634,8 +663,56 @@ const sectionData = JSON.stringify(
 			}
 		});
 
+		// ---- Forget everything: clear the form and start again ----
+
+		document.addEventListener('memory:forget', () => {
+			for (const input of form.querySelectorAll<HTMLInputElement>('[data-amount]')) {
+				input.value = '';
+				input.removeAttribute('aria-invalid');
+			}
+			for (const section of sections) {
+				for (const item of section.items) {
+					const select = frequencySelect(item.id);
+					select.value = [...select.options].find((option) => option.defaultSelected)?.value ?? 'monthly';
+				}
+			}
+			const note = form.querySelector<HTMLElement>('[data-budget-note]');
+			if (note) note.hidden = true;
+			if (fileMessage) fileMessage.textContent = '';
+			update();
+			goTo(0, false);
+			show('start', false);
+		});
+
+		// ---- Start: pick up where they left off, if they asked us to remember ----
+
 		update();
 		goTo(0, false);
 		show('start', false);
+
+		const saved = load<SavedForm>('form');
+		if (saved) {
+			let filled = 0;
+			for (const [id, { amount, frequency }] of Object.entries(saved.amounts ?? {})) {
+				const input = form.querySelector<HTMLInputElement>(`[data-amount="${CSS.escape(id)}"]`);
+				if (!input) continue;
+				input.value = amount;
+				if (frequencies.some((f) => f.id === frequency)) frequencySelect(id).value = frequency;
+				filled++;
+			}
+			update();
+			if (saved.view === 'steps') goTo(saved.step ?? 0, false);
+			else if (saved.view === 'import') show('import', false);
+			if (filled) {
+				const welcome = `Welcome back – your ${filled} figure${filled === 1 ? ' is' : 's are'} just as you left them.`;
+				if (saved.view === 'start' && fileMessage) fileMessage.textContent = welcome;
+				const note = form.querySelector<HTMLElement>('[data-budget-note]');
+				if (note && saved.view === 'steps') {
+					note.textContent = `✓ ${welcome}`;
+					note.hidden = false;
+				}
+			}
+		}
+		restoring = false;
 	}
 </script>

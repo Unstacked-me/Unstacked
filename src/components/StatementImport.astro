@@ -5,7 +5,7 @@
  * the form (BudgetForm listens for the `budget:fill` event) with monthly averages.
  *
  * The file is never uploaded: it's read with the File API and forgotten when the
- * page closes. Sorting rules live in data/statementRules.ts.
+ * page closes, unless the visitor chooses to keep it on this device (scripts/memory.ts). Sorting rules live in data/statementRules.ts.
  */
 import { budgetSections } from '../data/budget';
 import { IGNORE } from '../data/statementRules';
@@ -43,7 +43,7 @@ const field =
 			<path d="M5.338 1.59a61 61 0 0 0-2.837.856.48.48 0 0 0-.328.39c-.554 4.157.726 7.19 2.253 9.188a10.7 10.7 0 0 0 2.287 2.233c.346.244.652.42.893.533q.18.085.293.118a1 1 0 0 0 .101.025 1 1 0 0 0 .1-.025q.114-.034.294-.118c.24-.113.547-.29.893-.533a10.7 10.7 0 0 0 2.287-2.233c1.527-1.997 2.807-5.031 2.253-9.188a.48.48 0 0 0-.328-.39c-.651-.213-1.75-.56-2.837-.855C9.552 1.29 8.531 1.067 8 1.067c-.53 0-1.552.223-2.662.524zM5.072.56C6.157.265 7.31 0 8 0s1.843.265 2.928.56c1.11.3 2.229.655 2.887.87a1.54 1.54 0 0 1 1.044 1.262c.596 4.477-.787 7.795-2.465 9.99a11.8 11.8 0 0 1-2.517 2.453 7 7 0 0 1-1.048.625c-.28.132-.581.24-.829.24s-.548-.108-.829-.24a7 7 0 0 1-1.048-.625 11.8 11.8 0 0 1-2.517-2.453C1.928 10.487.545 7.169 1.141 2.692A1.54 1.54 0 0 1 2.185 1.43 63 63 0 0 1 5.072.56" />
 			<path d="M9.5 6.5a1.5 1.5 0 0 1-1 1.415l.385 1.99a.5.5 0 0 1-.491.595h-.788a.5.5 0 0 1-.49-.595l.384-1.99a1.5 1.5 0 1 1 2-1.415" />
 		</svg>
-		<span><strong>Your statement never leaves your device.</strong> It’s read right here in your browser – nothing is uploaded or saved, and it’s gone as soon as you close the page.</span>
+		<span><strong>Your statement never leaves your device.</strong> It’s read right here in your browser – nothing is uploaded, and it’s gone when you close the page unless you choose to keep it on this device.</span>
 	</p>
 
 	<div class="mt-5 flex flex-wrap items-center gap-3">
@@ -165,6 +165,7 @@ const field =
 	import { parseCsv } from '../scripts/csv';
 	import { categorise, detectColumns, isCardRepayment, looksLikeCardStatement, mentionsCardRepayment, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
 	import { IGNORE } from '../data/statementRules';
+	import { load as loadSaved, save, settings } from '../scripts/memory';
 	import { monthColumns, pounds as wholePounds, rankedBars, type RankedBar } from '../scripts/charts';
 
 	const root = document.querySelector<HTMLElement>('[data-statement]');
@@ -222,7 +223,23 @@ const field =
 			transactions.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
 			renderFiles();
 			render();
+			remember();
 		};
+
+		// ---- Remembering on this device (only if the visitor has switched it on) ----
+
+		type SavedFile = Omit<LoadedFile, 'text'>;
+		let restoring = true;
+		const remember = () => {
+			if (restoring) return;
+			save('sorting', [...chosen]);
+			const kept = save('statements', files.map(({ text, ...file }) => file) satisfies SavedFile[]);
+			// The browser only lets a site keep a few megabytes.
+			if (!kept && settings().statements) {
+				message.textContent = 'These statements are too big to keep on this device. Your figures and sorting are still remembered.';
+			}
+		};
+		document.addEventListener('memory:change', remember);
 
 		const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 		const pdfMessages = {
@@ -468,6 +485,7 @@ const field =
 			const payee = select.dataset.payee;
 			if (!payee) return;
 			chosen.set(payee, select.value);
+			remember();
 			const others = transactions.filter((t) => t.payee === payee).length - 1;
 			const top = list.scrollTop;
 			render();
@@ -521,6 +539,24 @@ const field =
 			}${cardNote}`;
 		});
 
-		render();
+		// ---- Forget everything ----
+
+		document.addEventListener('memory:forget', () => {
+			files = [];
+			chosen.clear();
+			message.textContent = defaultMessage;
+			rebuild();
+		});
+
+		// ---- Start: bring back saved statements and sorting, if remembered ----
+
+		for (const [payee, item] of loadSaved<[string, string][]>('sorting') ?? []) chosen.set(payee, item);
+		const savedFiles = loadSaved<SavedFile[]>('statements') ?? [];
+		if (savedFiles.length) {
+			files = savedFiles.map((file) => ({ ...file, text: JSON.stringify(file.rows) }));
+			rebuild();
+			message.textContent = `Welcome back – ${files.map((f) => f.name).join(', ')} ${files.length === 1 ? 'is' : 'are'} just as you left ${files.length === 1 ? 'it' : 'them'}.`;
+		} else render();
+		restoring = false;
 	}
 </script>

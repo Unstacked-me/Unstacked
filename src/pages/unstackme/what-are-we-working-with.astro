@@ -2,7 +2,8 @@
 /**
  * /unstackme/what-are-we-working-with — intro copy and the guided webform (BudgetForm):
  * start from a bank statement, by hand, or a saved CSV; it works out money in vs money
- * out and downloads it as a CSV. Nothing here is saved or sent anywhere.
+ * out and downloads it as a CSV. Nothing is ever sent anywhere; it's only kept (in this
+ * browser) if the visitor switches on "Remember on this device".
  */
 import TopicPage from '../../components/TopicPage.astro';
 import Callout from '../../components/Callout.astro';
@@ -30,6 +31,6 @@ import BudgetForm from '../../components/BudgetForm.astro';
 	<BudgetForm />
 
 	<Callout tone="info">
-		<strong>Your data stays with you.</strong> We will NOT save any of your data. This means that the CSV will need to be reuploaded every time you visit this site.
+		<strong>Your data stays with you.</strong> Nothing you enter or upload is ever sent to us. Unless you switch on “Remember on this device”, it’s gone when you close the page – so download the CSV to keep a copy. If you do switch it on, it’s kept only in this browser, for 30 days after your last visit, and “Forget everything” clears it straight away.
 	</Callout>
 </TopicPage>
