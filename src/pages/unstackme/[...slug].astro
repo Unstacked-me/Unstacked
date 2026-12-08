@@ -1,27 +1,29 @@
 ---
 /**
- * One page per Unstack Me guide: /unstackme/<slug>.
+ * One page per Unstack Me guide: /unstackme/<slug>. A slug can have a slash, for areas
+ * spread over several pages (e.g. budgeting/making-change).
  * Placeholder until the guide is written: title, a "coming soon" note and the
  * Previous / Next links. Give a guide its own content by adding
- * src/pages/unstackme/<slug>.astro, which replaces this placeholder.
+ * src/pages/unstackme/<slug>.astro (e.g. budgeting/current-spending.astro), which
+ * replaces this placeholder.
  */
 import TopicPage from '../../components/TopicPage.astro';
 import Callout from '../../components/Callout.astro';
-import { unstackMeSidebar } from '../../data/unstackMe';
+import { fullLabel, unstackMeSidebar } from '../../data/unstackMe';
 
 export function getStaticPaths() {
-	// Guides that already have their own page file (e.g. budgeting.astro) are skipped here.
-	const ownPages = Object.keys(import.meta.glob('./*.astro'))
+	// Guides that already have their own page file (e.g. emergency-buffer.astro) are skipped here.
+	const ownPages = Object.keys(import.meta.glob('./**/*.astro'))
 		.map((file) => file.replace(/^\.\/(.*)\.astro$/, '$1'))
-		.filter((name) => !name.startsWith('['));
+		.filter((name) => !name.includes('['));
 
 	return unstackMeSidebar
 		.flatMap((section) => section.items)
 		.filter((item) => !item.comingSoon && !ownPages.includes(item.slug))
-		.map((item) => ({ params: { slug: item.slug }, props: { label: item.label } }));
+		.map((item) => ({ params: { slug: item.slug }, props: { label: fullLabel(item) } }));
 }
 
-const { slug } = Astro.params;
+const { slug } = Astro.params as { slug: string };
 const { label } = Astro.props;
 ---
 

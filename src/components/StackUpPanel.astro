@@ -1,0 +1,412 @@
+---
+/**
+ * "How the small things stack up" (Budgeting – Current spending): a panel you step
+ * through like the budget form. Each page has text on the left and a picture on the
+ * right – a tower of the month’s small purchases stacking up, and on the last page a pie
+ * of the visitor’s spending with these things picked out in red.
+ *
+ * The figures are examples. If the visitor switched on "Remember on this device" on
+ * "What are we working with?", the pie uses their own figures instead.
+ */
+import { budgetSections, frequencies } from '../data/budget';
+
+interface Purchase {
+	label: string;
+	/** Cost each time. */
+	price: number;
+	/** Times a month (default once). */
+	times?: number;
+	/** Shown instead of "£x × n", e.g. for finance deals. */
+	note?: string;
+}
+
+interface Page {
+	id: string;
+	/** Small line above the title, e.g. "Death by a thousand cuts". */
+	kicker?: string;
+	title: string;
+	text: string[];
+	/** The tower's purchases (the last page shows a chart instead). */
+	purchases?: Purchase[];
+}
+
+const pages: Page[] = [
+	{
+		id: 'subscriptions',
+		title: 'Subscriptions',
+		text: [
+			'Having multiple subscriptions can quickly add up, and they are extremely easy to lose track of. So, it’s good practice to keep up to date with what you’re subscribed to, which things you get the most benefit from, and which things aren’t quite justifying their cost.',
+		],
+		purchases: [
+			{ label: 'PureGym membership', price: 25.99 },
+			{ label: 'Netflix Standard', price: 13.99 },
+			{ label: 'Spotify Premium', price: 11.99 },
+			{ label: 'Amazon Prime', price: 8.99 },
+			{ label: 'iCloud+ 200GB', price: 2.99 },
+		],
+	},
+	{
+		id: 'food',
+		kicker: 'Death by a thousand cuts',
+		title: 'Food and drink',
+		text: [
+			'It can be easy to pick up a coffee to go or order something straight to your door – it’s so much more convenient when you’re in a rush. Alone, these purchases are small amounts, but when they become a habit, they can quickly add up. So, it’s good to categorise all of these things and keep track of them.',
+		],
+		purchases: [
+			{ label: 'Costa cappuccino, morning', price: 4.4, times: 20 },
+			{ label: 'Costa cappuccino, afternoon', price: 4.4, times: 20 },
+			{ label: 'Deliveroo takeaway', price: 25, times: 3 },
+			{ label: 'Tesco meal deal', price: 3.85, times: 8 },
+			{ label: 'Greggs sausage roll', price: 1.3, times: 8 },
+		],
+	},
+	{
+		id: 'entertainment',
+		kicker: 'Death by a thousand cuts',
+		title: 'Entertainment',
+		text: [
+			'Just like food and drink, entertainment can stack up in a similar way – whether that’s in-app purchases, buying games or books, or going out with friends. These things can all add up.',
+		],
+		purchases: [
+			{ label: 'Nights out', price: 45, times: 2 },
+			{ label: 'EA Sports FC on PS5', price: 69.99 },
+			{ label: 'Odeon tickets', price: 13.5, times: 2 },
+			{ label: 'Kindle books', price: 7.99, times: 2 },
+			{ label: 'Fortnite V-Bucks (1,000)', price: 7.99, times: 2 },
+		],
+	},
+	{
+		id: 'financing',
+		title: 'Financing',
+		text: [
+			'Financing is extremely convenient, much like subscription services. However, it also makes it much harder to see the impact it’s having when it’s coupled with multiple other commitments.',
+		],
+		purchases: [
+			{ label: 'AirPods Pro, PayPal Pay in 3', price: 73, note: '£219 in 3 payments' },
+			{ label: 'DFS sofa', price: 45, note: '£1,080 over 24 months' },
+			{ label: 'iPhone on contract', price: 42, note: 'Every month, for 36 months' },
+			{ label: 'MacBook Air', price: 41.63, note: '£999 over 24 months' },
+			{ label: 'Nike trainers, Klarna', price: 40, note: '£120 in 3 payments' },
+		],
+	},
+	{
+		id: 'paycheck',
+		title: 'How much of your spending goes on these things?',
+		text: [
+			'Just to put things in perspective, here’s how much of your spending these things take up – picked out in red. Knowing this is the first step to making real progress.',
+			'Most people really struggle to face these numbers – so congratulations on taking that first step!',
+		],
+	},
+];
+
+const monthly = (p: Purchase) => p.price * (p.times ?? 1);
+const totalOf = (page: Page) => (page.purchases ?? []).reduce((sum, p) => sum + monthly(p), 0);
+const money = (value: number) =>
+	new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: value % 1 ? 2 : 0 }).format(value);
+const wholeMoney = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+
+// The last page: the visitor's figures from "What are we working with?" (if they switched on
+// "Remember on this device"), split into the four things above, picked out in red, and the
+// rest of their spending by section. Card spending is counted in its own categories, so
+// card repayments only count what pays the balance down.
+const highlights = [
+	{ label: 'Food and drink', ids: ['eating-out'] },
+	{ label: 'Entertainment', ids: ['leisure'] },
+	{ label: 'Financing', ids: ['loans-finance', 'buy-now-pay-later'] },
+	{ label: 'Subscriptions', ids: ['subscriptions'] },
+];
+const outSections = budgetSections
+	.filter((section) => section.id !== 'income')
+	.map((section) => ({ label: section.short, ids: section.items.map((item) => item.id) }));
+const incomeIds = budgetSections.find((section) => section.id === 'income')!.items.map((item) => item.id);
+const perYear = Object.fromEntries(frequencies.map((f) => [f.id, f.perYear]));
+
+// Without saved figures: an example month, using the four towers above.
+const example = {
+	pay: 2600,
+	slices: [
+		{ label: 'Food and drink', value: totalOf(pages[1]), highlight: true },
+		{ label: 'Entertainment', value: totalOf(pages[2]), highlight: true },
+		{ label: 'Financing', value: totalOf(pages[3]), highlight: true },
+		{ label: 'Subscriptions', value: totalOf(pages[0]), highlight: true },
+		{ label: 'Home', value: 950 },
+		{ label: 'Essentials', value: 450 },
+		{ label: 'Commitments', value: 100 },
+		{ label: 'Lifestyle', value: 120 },
+		{ label: 'Sinking funds', value: 100 },
+	],
+};
+
+// Tower blocks, biggest at the bottom: the pie chart's five purples.
+const blockColours = [
+	'bg-[#3f0472] dark:bg-[#ead9fc]',
+	'bg-[#5e05b0] dark:bg-[#cfa6f8]',
+	'bg-[#8020e0] dark:bg-[#b277f5]',
+	'bg-[#a560f0] dark:bg-[#9a45f0]',
+	'bg-[#c08af5] dark:bg-[#7d1fd9]',
+];
+
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const button = `inline-flex items-center justify-center gap-1.5 rounded-ui bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-accent-text ${focusRing}`;
+const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-ui border border-accent px-5 py-2 text-sm font-semibold text-accent disabled:cursor-not-allowed disabled:opacity-40 dark:border-accent-text dark:text-accent-text ${focusRing}`;
+---
+
+<section
+	class="my-8 rounded-ui border border-ink/10 bg-white p-5 text-sm sm:p-6 dark:border-line dark:bg-layer-2"
+	aria-roledescription="carousel"
+	aria-label="How the small things stack up"
+	data-stack-panel
+	data-example={JSON.stringify(example)}
+	data-saved={JSON.stringify({ highlights, outSections, incomeIds, perYear })}
+>
+	<!-- Progress: "1 of 5" and a segment per page (each one jumps to its page) -->
+	<div class="mb-5">
+		<p class="text-xs font-semibold tracking-wide text-ink/55 uppercase" aria-live="polite" data-stack-progress>
+			1 of {pages.length}
+		</p>
+		<div class="mt-2 flex gap-1">
+			{
+				pages.map((page, i) => (
+					<button
+						type="button"
+						class={`group/seg flex-1 cursor-pointer py-1.5 ${focusRing}`}
+						aria-label={`Go to ${page.kicker ? `${page.kicker}: ` : ''}${page.title}`}
+						data-stack-go={i}
+					>
+						<span class="block h-1 rounded-full bg-ink/10 transition-colors group-hover/seg:bg-ink/25 group-data-done/seg:bg-accent dark:bg-white/10 dark:group-hover/seg:bg-white/25 dark:group-data-done/seg:bg-accent-text" />
+					</button>
+				))
+			}
+		</div>
+	</div>
+
+	<!-- Every page sits in the same grid cell, so the panel keeps the height of its tallest page -->
+	<div class="grid grid-cols-[minmax(0,1fr)]">
+		{
+			pages.map((page, i) => {
+				const total = totalOf(page);
+				return (
+					<div
+						class="invisible col-start-1 row-start-1 grid gap-6 data-active:visible sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:gap-8"
+						role="group"
+						aria-roledescription="slide"
+						aria-label={`${i + 1} of ${pages.length}`}
+						inert={i > 0}
+						data-active={i === 0 || undefined}
+						data-stack-page
+					>
+						<!-- Text -->
+						<div>
+							{page.kicker && <p class="mb-1 text-xs font-semibold tracking-wide text-ink/55 uppercase">{page.kicker}</p>}
+							<h3 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none" data-stack-title>
+								{page.title}
+							</h3>
+							{page.text.map((paragraph) => (
+								<p class="mt-3 text-base leading-relaxed">{paragraph}</p>
+							))}
+						</div>
+
+						<!-- Picture -->
+						{page.purchases ? (
+							<figure class="flex flex-col rounded-ui bg-tint/60 p-4 dark:bg-black/20">
+								<figcaption class="text-xs font-semibold tracking-wide text-ink/55 uppercase">An example month</figcaption>
+								<div class="mt-3 flex flex-1 gap-4">
+									<!-- The tower: each purchase is a block, biggest at the bottom -->
+									<div class="flex min-h-48 w-12 shrink-0 flex-col-reverse gap-0.5" aria-hidden="true">
+										{page.purchases.map((purchase, b) => (
+											<span
+												class={`block origin-bottom rounded-[3px] ${blockColours[b]} motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out [[data-stack-page]:not([data-shown])_&]:scale-y-0`}
+												style={`flex: ${monthly(purchase) / total} 1 0; transition-delay: ${b * 90}ms`}
+											/>
+										))}
+									</div>
+									<ul class="flex min-w-0 flex-1 flex-col-reverse justify-end gap-2.5">
+										{page.purchases.map((purchase, b) => (
+											<li class="flex gap-2">
+												<span class={`mt-1 size-2.5 shrink-0 rounded-sm ${blockColours[b]}`} aria-hidden="true" />
+												<span class="min-w-0 flex-1">
+													<span class="flex justify-between gap-2 font-medium">
+														<span>{purchase.label}</span>
+														<span class="tabular-nums">{money(monthly(purchase))}</span>
+													</span>
+													<span class="block text-xs text-ink/60">
+														{purchase.note ?? (purchase.times ? `${money(purchase.price)} × ${purchase.times}` : 'Every month')}
+													</span>
+												</span>
+											</li>
+										))}
+									</ul>
+								</div>
+								<p class="mt-4 flex items-baseline justify-between gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
+									<span class="font-semibold">Stacked up</span>
+									<span class="text-right">
+										<span class="block text-base font-semibold text-accent-text tabular-nums">{money(total)} a month</span>
+										<span class="block text-xs text-ink/60 tabular-nums">{wholeMoney.format(total * 12)} a year</span>
+									</span>
+								</p>
+							</figure>
+						) : (
+							<figure class="flex flex-col rounded-ui bg-tint/60 p-4 dark:bg-black/20">
+								<figcaption class="text-xs font-semibold tracking-wide text-ink/55 uppercase" data-pay-source>
+									An example month
+								</figcaption>
+								<div class="mt-3 flex flex-col items-center gap-4">
+									<div class="relative size-40 shrink-0">
+										<canvas role="img" aria-label="Your spending, with food and drink, entertainment, financing and subscriptions picked out in red" data-pay-chart />
+									</div>
+									<!-- Legend: the red slices one by one, then everything else -->
+									<ul class="flex w-full flex-col gap-1.5" data-pay-legend />
+								</div>
+								<p class="mt-4 border-t border-ink/10 pt-3 dark:border-white/10" data-pay-summary />
+								<p class="mt-2 text-xs text-ink/60" data-pay-example>
+									These are example figures. Fill in <a href="/unstackme/what-are-we-working-with" class="font-semibold text-accent-text underline">What are we working with?</a> with “Remember on this device” switched on to see your own.
+								</p>
+							</figure>
+						)}
+					</div>
+				);
+			})
+		}
+	</div>
+
+	<div class="mt-6 flex justify-between gap-3 border-t border-ink/10 pt-5 dark:border-line">
+		<button type="button" class={buttonOutline} data-stack-back disabled>Back</button>
+		<button type="button" class={button} data-stack-next>Next</button>
+	</div>
+</section>
+
+<script>
+	import { load } from '../scripts/memory';
+
+	type Slice = { label: string; value: number; highlight?: boolean };
+	type Group = { label: string; ids: string[] };
+	type SavedForm = { amounts?: Record<string, { amount: string; frequency: string }> };
+
+	for (const panel of document.querySelectorAll<HTMLElement>('[data-stack-panel]')) {
+		const pages = [...panel.querySelectorAll<HTMLElement>('[data-stack-page]')];
+		const segments = [...panel.querySelectorAll<HTMLButtonElement>('[data-stack-go]')];
+		const progress = panel.querySelector<HTMLElement>('[data-stack-progress]')!;
+		const back = panel.querySelector<HTMLButtonElement>('[data-stack-back]')!;
+		const next = panel.querySelector<HTMLButtonElement>('[data-stack-next]')!;
+		let current = 0;
+
+		// The towers build up the first time each page is seen on screen.
+		const reveal = (page: HTMLElement) => page.setAttribute('data-shown', '');
+
+		const goTo = (index: number, focus = true) => {
+			current = Math.max(0, Math.min(pages.length - 1, index));
+			pages.forEach((page, i) => {
+				page.toggleAttribute('data-active', i === current);
+				page.inert = i !== current;
+			});
+			segments.forEach((segment, i) => {
+				segment.toggleAttribute('data-done', i <= current);
+				segment.setAttribute('aria-current', i === current ? 'step' : 'false');
+			});
+			progress.textContent = `${current + 1} of ${pages.length}`;
+			back.disabled = current === 0;
+			next.disabled = current === pages.length - 1;
+			reveal(pages[current]);
+			if (pages[current].querySelector('[data-pay-chart]')) showPayChart();
+			if (focus) pages[current].querySelector<HTMLElement>('[data-stack-title]')?.focus({ preventScroll: true });
+		};
+
+		back.addEventListener('click', () => goTo(current - 1));
+		next.addEventListener('click', () => goTo(current + 1));
+		segments.forEach((segment, i) => segment.addEventListener('click', () => goTo(i)));
+		panel.addEventListener('keydown', (event) => {
+			if ((event.target as HTMLElement).closest('button') === null && !(event.target as HTMLElement).matches('[data-stack-title]')) return;
+			if (event.key === 'ArrowRight') goTo(current + 1);
+			if (event.key === 'ArrowLeft') goTo(current - 1);
+		});
+
+		// Start the first tower once the panel scrolls into view.
+		goTo(0, false);
+		pages[0].removeAttribute('data-shown');
+		new IntersectionObserver((entries, observer) => {
+			if (entries.some((entry) => entry.isIntersecting)) {
+				reveal(pages[current]);
+				observer.disconnect();
+			}
+		}, { threshold: 0.4 }).observe(panel);
+
+		// Last page: a pie of all the visitor's spending (from "What are we working with?",
+		// if they let this device remember it), with these four things picked out in red.
+		const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 });
+		const ownFigures = (): { pay: number; slices: Slice[] } | null => {
+			const saved = load<SavedForm>('form');
+			if (!saved?.amounts) return null;
+			const { highlights, outSections, incomeIds, perYear } = JSON.parse(panel.dataset.saved!) as {
+				highlights: Group[];
+				outSections: Group[];
+				incomeIds: string[];
+				perYear: Record<string, number>;
+			};
+			const monthlyOf = (id: string) => {
+				const entry = saved.amounts![id];
+				const amount = Number(entry?.amount.replace(/[£,\s]/g, ''));
+				return entry && amount > 0 ? (amount * (perYear[entry.frequency] ?? 12)) / 12 : 0;
+			};
+			// Card purchases are already in their own categories: repayments only count what
+			// pays the balance down (as on the form's summary).
+			const spentOnCards = monthlyOf('card-spending');
+			const repaid = monthlyOf('credit-cards');
+			const itemMonthly = (id: string) =>
+				id === 'card-spending' ? 0 : id === 'credit-cards' ? (spentOnCards > 0 ? Math.max(0, repaid - spentOnCards) : repaid) : monthlyOf(id);
+
+			const picked = new Set(highlights.flatMap((group) => group.ids));
+			const sum = (ids: string[]) => ids.reduce((total, id) => total + itemMonthly(id), 0);
+			const slices: Slice[] = [
+				...highlights.map((group) => ({ label: group.label, value: sum(group.ids), highlight: true })),
+				...outSections.map((group) => ({ label: group.label, value: sum(group.ids.filter((id) => !picked.has(id))) })),
+			];
+			const pay = incomeIds.reduce((total, id) => total + monthlyOf(id), 0);
+			return slices.some((slice) => slice.value > 0) ? { pay, slices } : null;
+		};
+
+		let chartReady = false;
+		const showPayChart = async () => {
+			if (chartReady) return;
+			chartReady = true;
+			const canvas = panel.querySelector<HTMLCanvasElement>('[data-pay-chart]')!;
+			const mine = ownFigures();
+			const { pay, slices } = mine ?? (JSON.parse(panel.dataset.example!) as { pay: number; slices: Slice[] });
+			const spending = slices.reduce((total, slice) => total + slice.value, 0);
+			const red = slices.filter((slice) => slice.highlight);
+			const redTotal = red.reduce((total, slice) => total + slice.value, 0);
+			const percent = (value: number, of: number) => `${of > 0 ? Math.round((value / of) * 100) : 0}%`;
+
+			if (mine) {
+				panel.querySelector('[data-pay-source]')!.textContent = 'Your month, from “What are we working with?”';
+				panel.querySelector('[data-pay-example]')!.remove();
+			}
+			const strong = (text: string) => `<strong class="text-red-700 dark:text-red-300">${text}</strong>`;
+			panel.querySelector('[data-pay-summary]')!.innerHTML =
+				`Together, that’s ${strong(`${pounds.format(redTotal)} a month`)} – ${strong(percent(redTotal, spending))} of ${mine ? 'your' : 'the'} spending` +
+				(pay > 0 ? `, and ${percent(redTotal, pay)} of ${mine ? 'your' : 'a'} ${pounds.format(pay)} take-home pay.` : '.');
+
+			// Legend: each red slice, then everything else as one line.
+			const legend = panel.querySelector<HTMLElement>('[data-pay-legend]')!;
+			const row = (label: string, value: number, className = '') => {
+				const li = document.createElement('li');
+				li.className = `flex items-center gap-2 ${className}`;
+				li.innerHTML = `<span class="size-2.5 shrink-0 rounded-sm" data-swatch></span><span class="min-w-0 flex-1"></span><span class="font-semibold tabular-nums"></span>`;
+				li.children[1].textContent = label;
+				li.children[2].textContent = pounds.format(value);
+				return li;
+			};
+			const shown = slices.filter((slice) => slice.value > 0);
+			const redRows = red.filter((slice) => slice.value > 0).map((slice) => row(slice.label, slice.value));
+			const rest = row('Everything else', spending - redTotal, 'mt-1 border-t border-ink/10 pt-1.5 text-ink/70 dark:border-white/10');
+			legend.replaceChildren(...redRows, rest);
+
+			const { highlightPie } = await import('../scripts/charts');
+			highlightPie(canvas, (colours) => {
+				redRows.forEach((li, i) => li.querySelector<HTMLElement>('[data-swatch]')!.style.background = colours[i]);
+				// "Everything else" shows the first purple.
+				const firstPurple = colours[shown.findIndex((slice) => !slice.highlight)];
+				rest.querySelector<HTMLElement>('[data-swatch]')!.style.background = firstPurple ?? 'transparent';
+			}).update(slices, mine ? 'your spending' : 'spending');
+		};
+	}
+</script>

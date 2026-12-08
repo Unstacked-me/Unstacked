@@ -1,0 +1,99 @@
+---
+/**
+ * /unstackme/budgeting/current-spending — the first Budgeting page: how small, frequent
+ * purchases stack up, with a step-through panel (StackUpPanel) of examples.
+ */
+import TopicPage from '../../../components/TopicPage.astro';
+import Callout from '../../../components/Callout.astro';
+import StackUpPanel from '../../../components/StackUpPanel.astro';
+
+const heading = 'mt-10 mb-4 text-xl font-semibold text-accent-text';
+
+// The coffee maths, step by step.
+const coffee = [
+	{ value: '£4.40', label: 'a cappuccino' },
+	{ value: '£8.80', label: 'a day' },
+	{ value: '£44', label: 'a week' },
+	{ value: '£176', label: 'a month' },
+];
+---
+
+<TopicPage title="Budgeting – Current spending" slug="budgeting/current-spending">
+	<div class="space-y-5">
+		<p>
+			So now we know what we’re currently working with, we can start to look at ways to streamline it and make small
+			improvements. Even if you already have a large amount left over each month, it can be really beneficial to get into
+			the mindset of questioning where even the small amounts of money are going – and whether you could find
+			alternatives, or even cut some things out entirely!
+		</p>
+	</div>
+
+	<h2 class={heading}>How the small things stack up</h2>
+	<div class="space-y-5">
+		<p>
+			So, we’ve all heard the infamous “just stop buying coffee” or “cancel your Netflix subscription”. Yes, it’s
+			obnoxious and trivialises very real problems – but there is also something useful we can take from this otherwise
+			dumb statement.
+		</p>
+		<p>
+			No, I’m not going to tell you that you need to cancel your Netflix subscription and give up caffeine… I probably
+			wouldn’t be writing this without a cup. But what I am going to tell you is that it’s worth looking at how one
+			subscription can turn into five, how one Costa can turn into a daily ritual, and how this can silently eat away at
+			your paycheck without you ever realising.
+		</p>
+	</div>
+
+	<h2 class={heading}>Small and frequent purchases (my experience)</h2>
+	<div class="space-y-5">
+		<p>
+			I’m going to use coffee as the example, as it’s something very close to my heart – though this applies to most small
+			and frequent purchases, and I’ll show you exactly how.
+		</p>
+		<p>
+			I can’t go without my morning and afternoon caffeine fix each day. I also work in the city, and I’m too much of a
+			snob to drink instant, so my options when I’m out are very limited. This led to me picking up a cappuccino from Costa
+			one morning and really enjoying it. One morning led to every morning, every morning led to every afternoon, and when
+			I came to check my finance spreadsheet, I was shocked at how much it had added up to.
+		</p>
+		<p>One cappuccino is £4.40, twice a day, and I work five days a week. Doing the maths:</p>
+	</div>
+
+	<!-- The coffee maths -->
+	<ol class="my-6 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="The cost of two cappuccinos a working day">
+		{
+			coffee.map((step, i) => (
+				<li class={`relative rounded-ui border px-3 py-3 text-center ${i === coffee.length - 1 ? 'border-accent bg-tint dark:border-accent-text dark:bg-layer-2' : 'border-ink/10 bg-white dark:border-line dark:bg-layer-2'}`}>
+					<span class="block text-xl font-semibold text-accent-text tabular-nums">{step.value}</span>
+					<span class="block text-xs text-ink/60">{step.label}</span>
+				</li>
+			))
+		}
+	</ol>
+
+	<div class="space-y-5">
+		<p>
+			This is an extreme example, so for perspective: if you only got a single cappuccino twice a week, that would come to
+			£35.20 a month. That’s still nothing to sneeze at.
+		</p>
+		<p>Bear in mind, this is only one item too – it doesn’t take into account all the other things that stack.</p>
+		<p>Anyway, let’s jump into some of these different things and how they stack up:</p>
+	</div>
+
+	<StackUpPanel />
+
+	<h2 class={heading}>What can we learn from this?</h2>
+	<div class="space-y-5">
+		<p>
+			It’s extremely important to keep track of where all of your money is going, so you can see just how much these
+			smaller purchases add up to at the end of each month. This makes it much easier to make informed decisions about
+			where to cut back, and what really matters most to you – and your future!
+		</p>
+	</div>
+
+	<div class="mt-6">
+		<Callout>
+			Next, we’ll look at putting some of this into practice: how to actually adjust some of these things so you can reach
+			your goals, while still leaving room to have fun!
+		</Callout>
+	</div>
+</TopicPage>

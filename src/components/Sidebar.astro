@@ -9,7 +9,8 @@
  */
 import BottomNav from './BottomNav.astro';
 import MenuIcon from './MenuIcon.astro';
-import { goalsAttr, hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
+import SidebarLink from './SidebarLink.astro';
+import { groupRuns, hiddenOnGuidedStart, journeyIndex, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
 	sections: SidebarSection[];
@@ -59,23 +60,23 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 
 					<ul class="mt-1 flex flex-col gap-0.5 pl-6">
 						{section.items.length === 0 && <li class="px-2 py-1 text-[13px] opacity-60">Coming soon</li>}
-						{section.items.map((item) =>
-							item.comingSoon ? (
-								<li class="data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
-									<span class="block px-2 py-1 text-[13px] opacity-60" aria-disabled="true">
-										{item.label} (coming soon)
+						{groupRuns(section.items).map((run) =>
+							'items' in run ? (
+								// An area with several pages: its name, then its pages indented beneath it.
+								<li
+									class="data-journey-later:hidden data-goal-hidden:hidden"
+									data-journey-later={run.items.every((item) => hiddenOnGuidedStart(sections, current, item)) || undefined}
+									data-goals={run.items.every((item) => item.goals) ? [...new Set(run.items.flatMap((item) => item.goals!))].join(' ') : undefined}
+								>
+									<span class="block px-2 pt-1 pb-0.5 text-[13px]" id={`sidebar-group-${run.items[0].slug.split('/')[0]}`}>
+										{run.group}
 									</span>
+									<ul class="ml-2 flex flex-col gap-0.5 border-l border-on-sidebar/20 pl-2" aria-labelledby={`sidebar-group-${run.items[0].slug.split('/')[0]}`}>
+										{run.items.map((item) => <SidebarLink item={item} sections={sections} basePath={basePath} current={current} />)}
+									</ul>
 								</li>
 							) : (
-								<li class="data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
-									<a
-										href={`${basePath}/${item.slug}`}
-										class={`block rounded-ui px-2 py-1 text-[13px] aria-[current=page]:bg-sidebar-hover ${hoverBg} ${focusRing}`}
-										aria-current={item.slug === current ? 'page' : undefined}
-									>
-										{item.label}
-									</a>
-								</li>
+								<SidebarLink item={run} sections={sections} basePath={basePath} current={current} />
 							),
 						)}
 					</ul>

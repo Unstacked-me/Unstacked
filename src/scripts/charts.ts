@@ -48,6 +48,8 @@ export const chartColours = () => {
 		surface: dark ? '#242424' : '#ffffff',
 		/** Spending more than comes in: the status red, with a label beside it. */
 		shortfall: dark ? '#eb6263' : '#dc3c3d',
+		/** Slices picked out as a warning (e.g. small purchases that stack up): four steps of the status red. */
+		warning: dark ? ['#f7b3b3', '#eb6263', '#d33a3b', '#a82828'] : ['#a3171d', '#dc3c3d', '#ea7273', '#f4a7a7'],
 	};
 };
 
@@ -335,5 +337,68 @@ export const pieChart = (canvas: HTMLCanvasElement, onPaint?: (colours: string[]
 		resize: () => chart.resize(),
 		/** The ring's colour, for the legend. */
 		shortfallColour: () => chartColours().shortfall,
+	};
+};
+
+/**
+ * A pie of a whole with some slices picked out in red (`highlight`) and the rest in
+ * brand purple, e.g. how much of spending goes on small things that stack up.
+ * The page draws its own legend, so `onPaint` hands back each slice's colour.
+ */
+export const highlightPie = (canvas: HTMLCanvasElement, onPaint?: (colours: string[]) => void) => {
+	let slices: { label: string; value: number; highlight?: boolean }[] = [];
+	let wholeLabel = '';
+	const total = () => slices.reduce((sum, slice) => sum + slice.value, 0);
+
+	const chart = new Chart(canvas, {
+		type: 'pie',
+		data: { labels: [], datasets: [{ data: [], borderWidth: 2, hoverOffset: 6 }] },
+		options: {
+			maintainAspectRatio: false,
+			animation: { duration: 500 },
+			layout: { padding: 6 },
+			plugins: {
+				legend: { display: false },
+				tooltip: {
+					...tooltip(),
+					callbacks: {
+						label: (item) => `${pounds.format(Number(item.raw))} a month`,
+						footer: (items) => (total() > 0 ? `${Math.round((Number(items[0]?.raw ?? 0) / total()) * 100)}% of ${wholeLabel}` : ''),
+					},
+				},
+			},
+		},
+	});
+
+	const colours = () => {
+		const c = chartColours();
+		let red = 0;
+		let purple = 0;
+		return slices.map((slice) => (slice.highlight ? c.warning[red++ % c.warning.length] : c.slices[purple++ % c.slices.length]));
+	};
+	const paint = () => {
+		const c = chartColours();
+		const pie = chart.data.datasets[0];
+		pie.backgroundColor = colours();
+		pie.borderColor = c.surface;
+		pie.hoverBorderColor = c.surface;
+		chart.options.plugins!.tooltip = { ...chart.options.plugins!.tooltip, ...tooltip() };
+		onPaint?.(colours());
+	};
+	onThemeChange(() => {
+		paint();
+		chart.update('none');
+	});
+
+	return {
+		update(next: { label: string; value: number; highlight?: boolean }[], whole = 'the total') {
+			slices = next.filter((slice) => slice.value > 0);
+			wholeLabel = whole;
+			chart.data.labels = slices.map((slice) => slice.label);
+			chart.data.datasets[0].data = slices.map((slice) => slice.value);
+			paint();
+			chart.update();
+		},
+		resize: () => chart.resize(),
 	};
 };

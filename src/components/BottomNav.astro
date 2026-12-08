@@ -8,7 +8,7 @@
  *   and grows from where it was on the previous page.
  * - With a mouse/trackpad, arrows appear at either end to scroll the strip.
  */
-import { goalsAttr, hiddenOnGuidedStart, type SidebarSection } from '../data/unstackMe';
+import { fullLabel, goalsAttr, hiddenOnGuidedStart, type SidebarSection } from '../data/unstackMe';
 
 interface Props {
 	sections: SidebarSection[];
@@ -61,7 +61,7 @@ const arrow =
 							class="block whitespace-nowrap rounded-ui px-3 py-2.5 text-xs font-semibold transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-on-sidebar"
 							aria-current={item.slug === current ? 'page' : undefined}
 						>
-							{item.label}
+							{fullLabel(item)}
 						</a>
 					</li>
 				))

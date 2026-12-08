@@ -3,8 +3,13 @@ import type { GoalId } from './goals';
 
 export interface SidebarItem {
 	label: string;
-	/** Page address: `${basePath}/${slug}`. */
+	/** Page address: `${basePath}/${slug}`. May contain a slash, e.g. "budgeting/current-spending". */
 	slug: string;
+	/**
+	 * For an area spread over several pages: the area's name, e.g. "Budgeting". Neighbouring
+	 * items with the same group sit indented under that name in the sidebar.
+	 */
+	group?: string;
 	/** Shown greyed out with "(coming soon)" and not clickable. */
 	comingSoon?: boolean;
 	/**
@@ -38,7 +43,8 @@ export const unstackMeSidebar: SidebarSection[] = [
 			{ label: 'What are your goals?', slug: 'what-are-your-goals', guidedStart: true },
 			{ label: 'Overview', slug: 'overview' },
 			{ label: 'What are we working with?', slug: 'what-are-we-working-with' },
-			{ label: 'Budgeting', slug: 'budgeting' },
+			{ label: 'Current spending', slug: 'budgeting/current-spending', group: 'Budgeting' },
+			{ label: 'Making change', slug: 'budgeting/making-change', group: 'Budgeting' },
 			{ label: 'Priorities', slug: 'priorities' },
 			{ label: 'Emergency buffer', slug: 'emergency-buffer' },
 			{ label: 'Bad debt', slug: 'bad-debt', goals: ['debt'] },
@@ -58,6 +64,21 @@ export const unstackMeSidebar: SidebarSection[] = [
 	},
 ];
 
+/** An item's name on its own, outside the sidebar: "Budgeting – Current spending". */
+export const fullLabel = (item: SidebarItem) => (item.group ? `${item.group} – ${item.label}` : item.label);
+
+/**
+ * A section's items with each run of same-group neighbours gathered together, for the
+ * sidebar: single items stay as they are, groups become { group, items }.
+ */
+export const groupRuns = (items: SidebarItem[]) =>
+	items.reduce<(SidebarItem | { group: string; items: SidebarItem[] })[]>((runs, item) => {
+		const last = runs.at(-1);
+		if (item.group && last && 'items' in last && last.group === item.group) last.items.push(item);
+		else runs.push(item.group ? { group: item.group, items: [item] } : item);
+		return runs;
+	}, []);
+
 /** Every item in order, across all sections. */
 export const allItems = (sections: SidebarSection[]) => sections.flatMap((section) => section.items);
 
@@ -75,8 +96,11 @@ export const hiddenOnGuidedStart = (sections: SidebarSection[], current: string 
 	return here >= 0 && !!items[here].guidedStart && items.indexOf(item) > here;
 };
 
-/** Guide pages in reading order (coming-soon items have no page, so they're skipped). */
-export const guidePages = (sections: SidebarSection[]) => allItems(sections).filter((item) => !item.comingSoon);
+/** Guide pages in reading order (coming-soon items have no page, so they're skipped), with their full labels. */
+export const guidePages = (sections: SidebarSection[]) =>
+	allItems(sections)
+		.filter((item) => !item.comingSoon)
+		.map((item) => ({ ...item, label: fullLabel(item) }));
 
 /** Where a guide sits in the journey: step number, total, and the pages either side. */
 export const guidePosition = (sections: SidebarSection[], slug: string) => {

@@ -1,0 +1,31 @@
+---
+/** One page in the Sidebar: a link, or greyed out while it's coming soon. */
+import { goalsAttr, hiddenOnGuidedStart, type SidebarItem, type SidebarSection } from '../data/unstackMe';
+
+interface Props {
+	item: SidebarItem;
+	sections: SidebarSection[];
+	basePath: string;
+	current?: string;
+}
+
+const { item, sections, basePath, current } = Astro.props;
+---
+
+<li class="data-journey-later:hidden data-goal-hidden:hidden" data-journey-later={hiddenOnGuidedStart(sections, current, item) || undefined} data-goals={goalsAttr(item)}>
+	{
+		item.comingSoon ? (
+			<span class="block px-2 py-1 text-[13px] opacity-60" aria-disabled="true">
+				{item.label} (coming soon)
+			</span>
+		) : (
+			<a
+				href={`${basePath}/${item.slug}`}
+				class="block rounded-ui px-2 py-1 text-[13px] transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-sidebar"
+				aria-current={item.slug === current ? 'page' : undefined}
+			>
+				{item.label}
+			</a>
+		)
+	}
+</li>
