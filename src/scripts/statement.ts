@@ -190,6 +190,37 @@ export const monthsCovered = (transactions: Transaction[]) => {
 	return Math.max(1, Math.abs(months - whole) <= 0.25 ? whole : months);
 };
 
+const DAY = 86_400_000;
+
+/** One stretch from a payday up to (not including) the next. */
+export interface PayCycle {
+	start: Date;
+	/** The next payday: the cycle runs up to the day before. */
+	end: Date;
+}
+
+/**
+ * The complete pay cycles in the transactions, oldest first. `payOf` says which
+ * transactions are pay. Small top-ups from the same employer (expenses, a correction)
+ * aren't paydays, so only payments at least half the biggest one count, and payments a
+ * few days apart (a split payment) are the same payday. The stretch after the last
+ * payday isn't complete yet, so it's left out.
+ */
+export const payCycles = (transactions: Transaction[], payOf: (t: Transaction) => boolean): PayCycle[] => {
+	const pay = transactions.filter((t) => t.date && t.amount > 0 && payOf(t));
+	if (pay.length < 2) return [];
+	const biggest = Math.max(...pay.map((t) => t.amount));
+	const days = [...new Set(pay.filter((t) => t.amount >= biggest / 2).map((t) => t.date!.getTime()))].sort((a, b) => a - b);
+	const paydays = days.filter((day, i) => i === 0 || day - days[i - 1] > 3 * DAY);
+	return paydays.slice(1).map((end, i) => ({ start: new Date(paydays[i]), end: new Date(end) }));
+};
+
+/** How many months a pay cycle is: a monthly payday (26–35 days apart, as weekends move it) counts as exactly one. */
+export const cycleMonths = ({ start, end }: PayCycle) => {
+	const days = (end.getTime() - start.getTime()) / DAY;
+	return days >= 26 && days <= 35 ? 1 : days / (365.25 / 12);
+};
+
 /** A repayment as it shows on a credit card statement ("Payment received – thank you"). */
 const CARD_REPAYMENT = /\b(payment received|payment - thank|payment thank|thank you|direct debit payment|dd payment|payment by direct debit)\b/i;
 // (Not "bank giro credit" or "faster payment received": those are everyday money in on a current account.)

@@ -15,11 +15,13 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const buttonOutline = `inline-flex h-10 items-center justify-center gap-1.5 rounded-ui border border-accent px-4 text-sm font-semibold text-accent dark:border-accent-text dark:text-accent-text ${focusRing}`;
 // Which section each item sits in, for the overview chart.
 const sectionData = JSON.stringify(budgetSections.filter((s) => s.kind === 'out').map(({ short, items }) => ({ title: short, items: items.map((i) => i.id) })));
+// Money in items, for spotting paydays.
+const incomeData = JSON.stringify(budgetSections.filter((s) => s.kind === 'in').flatMap((s) => s.items.map((i) => i.id)));
 const field =
 	'h-9 rounded-ui border border-ink/30 bg-white px-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30 dark:border-line dark:bg-layer-1';
 ---
 
-<section class="text-sm" data-statement data-sections={sectionData}>
+<section class="text-sm" data-statement data-sections={sectionData} data-income={incomeData}>
 	<div class="flex items-start gap-3">
 		<span class="grid size-10 shrink-0 place-items-center rounded-ui bg-tint text-accent-text dark:bg-black/30 dark:text-white/90">
 			<!-- bi-bank2 -->
@@ -31,8 +33,8 @@ const field =
 			<h2 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none">Import a bank statement</h2>
 			<p class="mt-1 text-ink/70">
 				Download your transactions from your banking app or online banking – a CSV is best, but a PDF statement works too – and we’ll sort every one for you.
-				You can check them all before anything goes into the form. A few months gives a truer picture – if you add more than one account, export the same
-				dates from each.
+				You can check them all before anything goes into the form. We’ll use one pay cycle – from one payday to the next – so every bill shows up once.
+				Make sure it covers at least two paydays, and if you add more than one account, export the same dates from each.
 			</p>
 		</div>
 	</div>
@@ -74,10 +76,19 @@ const field =
 			</div>
 		</dl>
 
+		<!-- Which pay cycle the figures come from -->
+		<div class="mt-3 rounded-ui bg-tint px-3 py-2.5 text-xs dark:bg-white/[0.06]">
+			<label hidden class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5" data-statement-cycle-pick>
+				<span class="font-semibold">Pay cycle</span>
+				<select class={`${field} min-w-0 flex-1 sm:flex-none`} data-statement-cycle-select></select>
+			</label>
+			<p class="text-ink/70" data-statement-cycle-note></p>
+		</div>
+
 		<!-- The big picture: month by month, and where the money went -->
 		<div class="mt-5 grid gap-4 sm:grid-cols-2">
 			<figure class="rounded-ui border border-ink/10 p-3 dark:border-line">
-				<figcaption class="font-semibold">Month by month</figcaption>
+				<figcaption class="font-semibold" data-chart-months-title>Month by month</figcaption>
 				<p class="text-xs text-ink/60">Transfers between your accounts left out.</p>
 				<div class="relative mt-2 h-52">
 					<canvas role="img" data-chart-months></canvas>
@@ -85,7 +96,7 @@ const field =
 			</figure>
 			<figure class="rounded-ui border border-ink/10 p-3 dark:border-line">
 				<figcaption class="font-semibold">Where it went</figcaption>
-				<p class="text-xs text-ink/60">Average spending a month, by section.</p>
+				<p class="text-xs text-ink/60">Spending a month, by section.</p>
 				<div class="relative mt-2 h-52">
 					<canvas role="img" data-chart-sections></canvas>
 				</div>
@@ -130,8 +141,8 @@ const field =
 				Fill in the form with these
 			</button>
 			<p class="text-xs text-ink/60">
-				We’ll turn them into monthly averages. Yearly costs like holidays or the MOT may not show up in a few months of
-				statements, so check the Sinking funds step.
+				We’ll turn them into monthly amounts. Yearly costs like holidays or the MOT may not show up in one pay cycle, so
+				check the Sinking funds step.
 			</p>
 		</div>
 	</div>
@@ -163,7 +174,20 @@ const field =
 
 <script>
 	import { parseCsv } from '../scripts/csv';
-	import { categorise, detectColumns, isCardRepayment, looksLikeCardStatement, mentionsCardRepayment, monthsCovered, readTransactions, type Columns, type Transaction } from '../scripts/statement';
+	import {
+		categorise,
+		cycleMonths,
+		detectColumns,
+		isCardRepayment,
+		looksLikeCardStatement,
+		mentionsCardRepayment,
+		monthsCovered,
+		payCycles,
+		readTransactions,
+		type Columns,
+		type PayCycle,
+		type Transaction,
+	} from '../scripts/statement';
 	import { IGNORE } from '../data/statementRules';
 	import { load as loadSaved, save, settings } from '../scripts/memory';
 	import { monthColumns, pounds as wholePounds, rankedBars, type RankedBar } from '../scripts/charts';
@@ -189,6 +213,11 @@ const field =
 		const sectionsCanvas = $<HTMLCanvasElement>('[data-chart-sections]');
 		const monthsChart = monthColumns(monthsCanvas);
 		const sectionsChart = rankedBars(sectionsCanvas);
+		const incomeItems: string[] = JSON.parse(root.dataset.income!);
+		const cyclePick = $('[data-statement-cycle-pick]');
+		const cycleSelect = $<HTMLSelectElement>('[data-statement-cycle-select]');
+		const cycleNote = $('[data-statement-cycle-note]');
+		const monthsTitle = $('[data-chart-months-title]');
 
 		const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 		const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -215,6 +244,59 @@ const field =
 			if (item === 'credit-cards' && !fromCard && hasCard()) return IGNORE;
 			return item;
 		};
+
+		// ---- One pay cycle ----
+		// A statement rarely starts and ends on payday, and a few months of it averaged
+		// together blur when bills land. So the figures come from one complete pay cycle:
+		// from a payday up to the day before the next (the latest, unless the visitor picks another).
+
+		const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+		const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+		const lastDay = (cycle: PayCycle) => new Date(cycle.end.getTime() - 86_400_000);
+		const cycleLabel = (cycle: PayCycle) => `${dayMonth.format(cycle.start)} – ${dayMonthYear.format(lastDay(cycle))}`;
+		const inCycle = (t: Transaction, cycle: PayCycle) => !!t.date && t.date >= cycle.start && t.date < cycle.end;
+
+		let cycles: PayCycle[] = [];
+		/** The picked cycle's start time, 'all' for the whole statement, or '' for the latest cycle. */
+		let cycleChoice = '';
+
+		/** Finds the paydays: whichever money-in item brought in the most (usually Salary / pay). */
+		const findCycles = () => {
+			const totals = new Map<string, number>();
+			for (const t of transactions) {
+				const item = t.amount > 0 ? categoryOf(t) : '';
+				if (incomeItems.includes(item)) totals.set(item, (totals.get(item) ?? 0) + t.amount);
+			}
+			const payItem = [...totals].sort((a, b) => b[1] - a[1])[0]?.[0];
+			cycles = payItem ? payCycles(transactions, (t) => categoryOf(t) === payItem) : [];
+		};
+
+		/** The transactions the figures come from, and how many months they cover. */
+		const period = () => {
+			const cycle = cycleChoice === 'all' ? undefined : (cycles.find((c) => String(c.start.getTime()) === cycleChoice) ?? cycles.at(-1));
+			if (!cycle) return { cycle, counted: transactions, months: monthsCovered(transactions) };
+			return { cycle, counted: transactions.filter((t) => inCycle(t, cycle)), months: cycleMonths(cycle) };
+		};
+
+		const renderCycle = (cycle: PayCycle | undefined, months: number) => {
+			cyclePick.hidden = !cycles.length;
+			cycleSelect.replaceChildren(
+				...[...cycles].reverse().map((c, i) => new Option(`${cycleLabel(c)}${i === 0 ? ' (latest)' : ''}`, String(c.start.getTime()))),
+				new Option('Whole statement, averaged', 'all'),
+			);
+			cycleSelect.value = cycle ? String(cycle.start.getTime()) : 'all';
+			const span = `${months.toFixed(1).replace(/\.0$/, '')} month${months === 1 ? '' : 's'}`;
+			cycleNote.textContent = cycle
+				? `From your pay on ${dayMonth.format(cycle.start)} up to the day before your next on ${dayMonth.format(cycle.end)}, so every bill counts once. Anything outside it isn’t shown or counted.`
+				: cycles.length
+					? `Everything in your statements, averaged over ${span}.`
+					: `We couldn’t find two paydays, so everything is averaged over ${span}. To use one pay cycle, put your pay under “Salary / pay” and add statements that cover two paydays.`;
+		};
+
+		cycleSelect.addEventListener('change', () => {
+			cycleChoice = cycleSelect.value;
+			render();
+		});
 
 		// ---- Reading files ----
 
@@ -311,6 +393,7 @@ const field =
 		clear.addEventListener('click', () => {
 			files = [];
 			chosen.clear();
+			cycleChoice = '';
 			message.textContent = defaultMessage;
 			rebuild();
 		});
@@ -388,24 +471,35 @@ const field =
 		// ---- The big picture ----
 
 		const monthKey = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-		const renderOverview = (months: number) => {
-			const counted = transactions.filter((t) => categoryOf(t) !== IGNORE);
+		const renderOverview = (inPeriod: Transaction[], months: number) => {
+			const counted = inPeriod.filter((t) => categoryOf(t) !== IGNORE);
 
-			// Money in and out per calendar month, oldest first.
-			const byMonth = new Map<string, { label: string; moneyIn: number; moneyOut: number }>();
-			for (const t of [...counted].reverse()) {
-				if (!t.date) continue;
-				const key = t.date.toISOString().slice(0, 7);
-				const month = byMonth.get(key) ?? { label: monthKey.format(t.date), moneyIn: 0, moneyOut: 0 };
-				if (t.amount > 0) month.moneyIn += t.amount;
-				else month.moneyOut -= t.amount;
-				byMonth.set(key, month);
+			// Money in and out per pay cycle (or, with no paydays found, per calendar month), oldest first.
+			const byPeriod = new Map<string, { label: string; moneyIn: number; moneyOut: number }>();
+			for (const t of transactions) {
+				if (!t.date || categoryOf(t) === IGNORE) continue;
+				let key: string;
+				let label: string;
+				if (cycles.length) {
+					const cycle = cycles.find((c) => inCycle(t, c));
+					if (!cycle) continue;
+					key = cycle.start.toISOString();
+					label = dayMonth.format(cycle.start);
+				} else {
+					key = t.date.toISOString().slice(0, 7);
+					label = monthKey.format(t.date);
+				}
+				const entry = byPeriod.get(key) ?? { label, moneyIn: 0, moneyOut: 0 };
+				if (t.amount > 0) entry.moneyIn += t.amount;
+				else entry.moneyOut -= t.amount;
+				byPeriod.set(key, entry);
 			}
-			const perMonth = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, m]) => m);
-			monthsChart.update(perMonth);
+			const perPeriod = [...byPeriod.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, m]) => m);
+			monthsChart.update(perPeriod);
+			monthsTitle.textContent = cycles.length ? 'Pay cycle by pay cycle' : 'Month by month';
 			monthsCanvas.setAttribute(
 				'aria-label',
-				`Money in and out each month: ${perMonth.map((m) => `${m.label}, ${wholePounds.format(m.moneyIn)} in, ${wholePounds.format(m.moneyOut)} out`).join('; ')}.`,
+				`Money in and out each ${cycles.length ? 'pay cycle, by payday' : 'month'}: ${perPeriod.map((m) => `${m.label}, ${wholePounds.format(m.moneyIn)} in, ${wholePounds.format(m.moneyOut)} out`).join('; ')}.`,
 			);
 
 			// Average monthly spending per section (refunds bring a section down), plus what's still unsorted.
@@ -437,21 +531,25 @@ const field =
 			pickLabel.textContent = files.length ? 'Add another statement' : 'Choose statement';
 
 			// At a glance
-			const unsorted = transactions.filter((t) => !categoryOf(t)).length;
-			$('[data-stat="count"]').textContent = String(transactions.length);
+			findCycles();
+			const { cycle, counted: inPeriod, months } = period();
+			renderCycle(cycle, months);
+			const unsorted = inPeriod.filter((t) => !categoryOf(t)).length;
+			$('[data-stat="count"]').textContent = String(inPeriod.length);
 			$('[data-stat="unsorted"]').textContent = String(unsorted);
-			const dated = transactions.filter((t) => t.date).map((t) => t.date!.getTime());
-			const months = monthsCovered(transactions);
-			$('[data-stat="period"]').textContent = dated.length
-				? `${monthYear.format(Math.min(...dated))} – ${monthYear.format(Math.max(...dated))}`
-				: `${Math.round(months)} month${Math.round(months) === 1 ? '' : 's'}`;
+			const dated = inPeriod.filter((t) => t.date).map((t) => t.date!.getTime());
+			$('[data-stat="period"]').textContent = cycle
+				? cycleLabel(cycle)
+				: dated.length
+					? `${monthYear.format(Math.min(...dated))} – ${monthYear.format(Math.max(...dated))}`
+					: `${Math.round(months)} month${Math.round(months) === 1 ? '' : 's'}`;
 
-			renderOverview(months);
+			renderOverview(inPeriod, months);
 			$('[data-statement-card-note]').hidden = !hasCard();
 
 			// Rows
 			const term = search.value.trim().toLowerCase();
-			const shown = transactions.filter((t) => {
+			const shown = inPeriod.filter((t) => {
 				if (term && !t.description.toLowerCase().includes(term)) return false;
 				if (filter.value === 'unsorted') return !categoryOf(t);
 				if (filter.value === 'in') return t.amount > 0;
@@ -498,9 +596,9 @@ const field =
 		// ---- Fill in the form ----
 
 		$('[data-statement-use]').addEventListener('click', () => {
-			const months = monthsCovered(transactions);
+			const { cycle, counted: inPeriod, months } = period();
 			const totals: Record<string, number> = {};
-			for (const t of transactions) {
+			for (const t of inPeriod) {
 				const item = categoryOf(t);
 				if (!item || item === IGNORE) continue;
 				totals[item] = (totals[item] ?? 0) + t.amount;
@@ -516,7 +614,7 @@ const field =
 			// Credit cards: what's bought on a card is already in its sections, and repayments are
 			// left out of them. The form's Debts step takes what was paid off and what went on the
 			// card, and works out from those whether the balance went up (borrowing) or down.
-			const cardTransactions = transactions.filter((t) => files[t.fileIndex]?.card);
+			const cardTransactions = inPeriod.filter((t) => files[t.fileIndex]?.card);
 			const repaid = cardTransactions.filter((t) => isCardRepayment(t) && categoryOf(t) === IGNORE).reduce((sum, t) => sum + t.amount, 0) / months;
 			const spent = -cardTransactions.filter((t) => !isCardRepayment(t)).reduce((sum, t) => sum + t.amount, 0) / months;
 			const round = (value: number) => Math.round(Math.max(0, value) * 100) / 100;
@@ -527,14 +625,15 @@ const field =
 			const cardChange = cardTransactions.length ? spent - repaid : 0;
 			form?.dispatchEvent(new CustomEvent('budget:fill', { detail: amounts }));
 
-			const unsorted = transactions.filter((t) => !categoryOf(t)).length;
+			const unsorted = inPeriod.filter((t) => !categoryOf(t)).length;
 			const cardNote =
 				cardChange > 0
 					? ` Your credit card balance went up by about ${wholePounds.format(cardChange)} a month.`
 					: cardChange < 0
 						? ` You paid your credit card down by about ${wholePounds.format(-cardChange)} a month.`
 						: '';
-			message.textContent = `Filled in ${Object.keys(amounts).length} items from ${transactions.length} transactions over ${months.toFixed(1)} months.${
+			const over = cycle ? `in your pay cycle (${cycleLabel(cycle)})` : `over ${months.toFixed(1)} months`;
+			message.textContent = `Filled in ${Object.keys(amounts).length} items from ${inPeriod.length} transactions ${over}.${
 				unsorted ? ` ${unsorted} still need sorting and weren’t counted.` : ''
 			}${cardNote}`;
 		});
@@ -544,6 +643,7 @@ const field =
 		document.addEventListener('memory:forget', () => {
 			files = [];
 			chosen.clear();
+			cycleChoice = '';
 			message.textContent = defaultMessage;
 			rebuild();
 		});
