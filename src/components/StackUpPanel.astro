@@ -22,8 +22,6 @@ interface Purchase {
 
 interface Page {
 	id: string;
-	/** Small line above the title, e.g. "Death by a thousand cuts". */
-	kicker?: string;
 	title: string;
 	text: string[];
 	/** The tower's purchases (the last page shows a chart instead). */
@@ -47,7 +45,6 @@ const pages: Page[] = [
 	},
 	{
 		id: 'food',
-		kicker: 'Death by a thousand cuts',
 		title: 'Food and drink',
 		text: [
 			'It can be easy to pick up a coffee to go or order something straight to your door – it’s so much more convenient when you’re in a rush. Alone, these purchases are small amounts, but when they become a habit, they can quickly add up. So, it’s good to categorise all of these things and keep track of them.',
@@ -62,7 +59,6 @@ const pages: Page[] = [
 	},
 	{
 		id: 'entertainment',
-		kicker: 'Death by a thousand cuts',
 		title: 'Entertainment',
 		text: [
 			'Just like food and drink, entertainment can stack up in a similar way – whether that’s in-app purchases, buying games or books, or going out with friends. These things can all add up.',
@@ -170,7 +166,7 @@ const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-u
 					<button
 						type="button"
 						class={`group/seg flex-1 cursor-pointer py-1.5 ${focusRing}`}
-						aria-label={`Go to ${page.kicker ? `${page.kicker}: ` : ''}${page.title}`}
+						aria-label={`Go to ${page.title}`}
 						data-stack-go={i}
 					>
 						<span class="block h-1 rounded-full bg-ink/10 transition-colors group-hover/seg:bg-ink/25 group-data-done/seg:bg-accent dark:bg-white/10 dark:group-hover/seg:bg-white/25 dark:group-data-done/seg:bg-accent-text" />
@@ -197,7 +193,6 @@ const buttonOutline = `inline-flex items-center justify-center gap-1.5 rounded-u
 					>
 						<!-- Text -->
 						<div>
-							{page.kicker && <p class="mb-1 text-xs font-semibold tracking-wide text-ink/55 uppercase">{page.kicker}</p>}
 							<h3 tabindex="-1" class="text-lg font-semibold text-accent-text focus:outline-none" data-stack-title>
 								{page.title}
 							</h3>

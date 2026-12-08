@@ -45,6 +45,7 @@ export const unstackMeSidebar: SidebarSection[] = [
 			{ label: 'What are we working with?', slug: 'what-are-we-working-with' },
 			{ label: 'Current spending', slug: 'budgeting/current-spending', group: 'Budgeting' },
 			{ label: 'Making change', slug: 'budgeting/making-change', group: 'Budgeting' },
+			{ label: 'Putting it into practice', slug: 'budgeting/putting-it-into-practice', group: 'Budgeting' },
 			{ label: 'Priorities', slug: 'priorities' },
 			{ label: 'Emergency buffer', slug: 'emergency-buffer' },
 			{ label: 'Bad debt', slug: 'bad-debt', goals: ['debt'] },
